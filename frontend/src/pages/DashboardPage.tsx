@@ -13,52 +13,6 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-import {
-  AuditLogEntry,
-  formatVietnamTime,
-  getLocalAuditLogs,
-  getSafetyState,
-  SAFETY_SYNC_EVENT,
-  SafetyState,
-  updateSafetyState,
-} from '../services/safetyAuditStore';
-
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
-
-type DashboardTab = 'monitoring' | 'evaluation' | 'suppression' | 'audit';
-
-interface MetricsPayload {
-  total_events?: number;
-  safe_hold_count?: number;
-  eligible_count?: number;
-  suppressed_count?: number;
-  duplicate_count?: number;
-  stale_count?: number;
-  [key: string]: unknown;
-}
-
-interface QueueTaskItem {
-  task_id?: string;
-  id?: string;
-  opaque_reference?: string;
-  status?: string;
-  reason?: string;
-  note?: string;
-  resolution_note?: string;
-  created_at?: string;
-  resolved_at?: string;
-  updated_at?: string;
-}
-
-export const DashboardPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<DashboardTab>('monitoring');
-  const [systemHealthy, setSystemHealthy] = useState<boolean | null>(null);
-  const [latencySeconds, setLatencySeconds] = useState<number | null>(null);
-  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
-  const [metrics, setMetrics] = useState<MetricsPayload>({});
-  const [allTasks, setAllTasks] = useState<QueueTaskItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(false);
-
   // SafetyControls state (ARC 07)
   const [safety, setSafety] = useState<SafetyState>(() => getSafetyState());
   const [confirmControl, setConfirmControl] = useState<{

@@ -18,38 +18,6 @@ import {
   SAFETY_SYNC_EVENT,
   SafetyState,
 } from '../services/safetyAuditStore';
-
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
-
-type QueueFilterStatus = 'OPEN' | 'RESOLVED' | 'CANCELLED' | 'ALL';
-
-interface HelpQueueTask {
-  task_id?: string;
-  id?: string;
-  opaque_reference?: string;
-  applicant_ref?: string;
-  applicant_key?: string;
-  application_id?: string;
-  masked_phone?: string;
-  phone?: string;
-  contact_route?: string;
-  application_status?: string;
-  event_type?: string;
-  status?: string;
-  priority?: string;
-  reason?: string;
-  source?: string;
-  created_at?: string;
-  updated_at?: string;
-  resolved_at?: string;
-  resolution_note?: string;
-}
-
-interface FeedbackBanner {
-  type: 'success' | 'error';
-  message: string;
-}
-
 export const StaffHelpQueuePage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<QueueFilterStatus>('OPEN');
   const [searchTerm, setSearchTerm] = useState<string>('');

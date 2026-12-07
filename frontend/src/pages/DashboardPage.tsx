@@ -13,27 +13,90 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-  // SafetyControls state (ARC 07)
+import {
+  AuditLogEntry,
+  fetchSafetyAuditLogsApi,
+  fetchSafetyStateFromApi,
+  formatVietnamTime,
+  getSafetyState,
+  SAFETY_SYNC_EVENT,
+  SafetyState,
+  toggleKillSwitchApi,
+  toggleQueuePauseApi,
+} from '../services/safetyAuditStore';
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+
+type DashboardTab = 'monitoring' | 'evaluation' | 'suppression' | 'audit';
+
+interface MetricsPayload {
+  total_events?: number;
+  safe_hold_count?: number;
+  eligible_count?: number;
+  suppressed_count?: number;
+  duplicate_count?: number;
+  stale_count?: number;
+  [key: string]: unknown;
+}
+
+interface QueueTaskItem {
+  task_id?: string;
+  id?: string;
+  opaque_reference?: string;
+  status?: string;
+  reason?: string;
+  note?: string;
+  resolution_note?: string;
+  created_at?: string;
+  resolved_at?: string;
+  updated_at?: string;
+}
+
+export const DashboardPage: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<DashboardTab>('monitoring');
+  const [systemHealthy, setSystemHealthy] = useState<boolean | null>(null);
+  const [latencySeconds, setLatencySeconds] = useState<number | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [syncAgeSeconds, setSyncAgeSeconds] = useState<number>(0);
+  const [metrics, setMetrics] = useState<MetricsPayload>({});
+  const [allTasks, setAllTasks] = useState<QueueTaskItem[]>([]);
+  const [loading, setLoading] = useState<boolean>(false);
+
+  // SafetyControls state synced with Backend API (ARC 07)
   const [safety, setSafety] = useState<SafetyState>(() => getSafetyState());
   const [confirmControl, setConfirmControl] = useState<{
     type: 'KILL_SWITCH' | 'QUEUE_PAUSE';
     nextValue: boolean;
   } | null>(null);
   const [controlReason, setControlReason] = useState<string>('');
+  const [controlSubmitting, setControlSubmitting] = useState<boolean>(false);
+  const [controlError, setControlError] = useState<string | null>(null);
 
-  // Audit Log filters (SEC 04)
+  // Audit Log filters & backend logs (SEC 04)
   const [auditSearch, setAuditSearch] = useState<string>('');
   const [auditActionFilter, setAuditActionFilter] = useState<string>('ALL');
-  const [localAudits, setLocalAudits] = useState<AuditLogEntry[]>(() => getLocalAuditLogs());
+  const [backendSafetyAudits, setBackendSafetyAudits] = useState<AuditLogEntry[]>([]);
+
+  // Đếm tuổi dữ liệu nguồn (Source Freshness) mỗi giây
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!lastSyncedAt) return;
+      const diff = Math.max(0, Math.floor((Date.now() - new Date(lastSyncedAt).getTime()) / 1000));
+      setSyncAgeSeconds(diff);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [lastSyncedAt]);
 
   const fetchDashboardData = useCallback(async () => {
     setLoading(true);
     const startTime = performance.now();
     try {
-      const [healthRes, metricsRes, queueRes] = await Promise.all([
+      const [healthRes, metricsRes, queueRes, safetyData, auditData] = await Promise.all([
         fetch(`${API_BASE}/health`),
         fetch(`${API_BASE}/api/metrics`),
         fetch(`${API_BASE}/api/help-queue?status=ALL`),
+        fetchSafetyStateFromApi().catch(() => getSafetyState()),
+        fetchSafetyAuditLogsApi().catch(() => []),
       ]);
 
       const elapsed = Number(((performance.now() - startTime) / 1000).toFixed(2));
@@ -50,8 +113,10 @@ import {
         setAllTasks(Array.isArray(queueData?.tasks) ? queueData.tasks : []);
       }
 
+      setSafety(safetyData);
+      setBackendSafetyAudits(auditData);
       setLastSyncedAt(new Date().toISOString());
-      setLocalAudits(getLocalAuditLogs());
+      setSyncAgeSeconds(0);
     } catch {
       setSystemHealthy(false);
     } finally {
@@ -66,10 +131,7 @@ import {
   }, [fetchDashboardData]);
 
   useEffect(() => {
-    const syncSafety = () => {
-      setSafety(getSafetyState());
-      setLocalAudits(getLocalAuditLogs());
-    };
+    const syncSafety = () => setSafety(getSafetyState());
     window.addEventListener(SAFETY_SYNC_EVENT, syncSafety);
     return () => window.removeEventListener(SAFETY_SYNC_EVENT, syncSafety);
   }, []);
@@ -91,7 +153,7 @@ import {
   const suppressionRate =
     totalEvents > 0 ? Math.round((suppressedCount / totalEvents) * 100) : 0;
 
-  // Combine backend resolved/cancelled tasks + local safety/action audit logs (SEC 04)
+  // Hợp nhất Audit Logs từ /api/v1/safety/audit-logs và các ca đã xử lý từ /api/help-queue
   const combinedAuditTrail: AuditLogEntry[] = useMemo(() => {
     const taskEntries: AuditLogEntry[] = allTasks
       .filter((t) => t.status === 'RESOLVED' || t.status === 'CANCELLED')
@@ -102,25 +164,17 @@ import {
           timestamp: t.resolved_at || t.updated_at || t.created_at || new Date().toISOString(),
           actor: 'INT 04 Operator',
           action: t.status === 'RESOLVED' ? 'TASK_RETRIED' : 'TASK_CANCELLED',
-          opaqueRef: t.opaque_reference || taskId,
+          opaqueRef: t.opaque_reference || `REF-${taskId.slice(0, 8).toUpperCase()}`,
           reason: t.resolution_note || t.note || t.reason || 'Resolved via Staff Help Queue',
           outcome: 'SUCCESS',
         };
       });
 
-    const merged = [...localAudits, ...taskEntries];
-    const dedupMap = new Map<string, AuditLogEntry>();
-    for (const item of merged) {
-      const key = `${item.action}-${item.opaqueRef}-${item.timestamp.slice(0, 16)}`;
-      if (!dedupMap.has(key)) {
-        dedupMap.set(key, item);
-      }
-    }
-
-    return Array.from(dedupMap.values()).sort(
+    const merged = [...backendSafetyAudits, ...taskEntries];
+    return merged.sort(
       (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
     );
-  }, [allTasks, localAudits]);
+  }, [allTasks, backendSafetyAudits]);
 
   const filteredAudits = useMemo(() => {
     return combinedAuditTrail.filter((item) => {
@@ -136,29 +190,37 @@ import {
     });
   }, [combinedAuditTrail, auditActionFilter, auditSearch]);
 
-  const handleConfirmSafetyChange = () => {
-    if (!confirmControl || !controlReason.trim()) return;
-
-    if (confirmControl.type === 'KILL_SWITCH') {
-      const updated = updateSafetyState(
-        { globalKillSwitch: confirmControl.nextValue },
-        confirmControl.nextValue ? 'KILL_SWITCH_ENABLED' : 'KILL_SWITCH_DISABLED',
-        controlReason
-      );
-      setSafety(updated);
-    } else {
-      const updated = updateSafetyState(
-        { queuePaused: confirmControl.nextValue },
-        confirmControl.nextValue ? 'QUEUE_PAUSED' : 'QUEUE_RESUMED',
-        controlReason
-      );
-      setSafety(updated);
+  const handleConfirmSafetyChange = async () => {
+    if (!confirmControl) return;
+    if (controlReason.trim().length < 10) {
+      setControlError('Vui lòng nhập lý do kiểm toán tối thiểu 10 ký tự (SEC 04).');
+      return;
     }
 
-    setLocalAudits(getLocalAuditLogs());
-    setControlReason('');
-    setConfirmControl(null);
+    setControlSubmitting(true);
+    setControlError(null);
+
+    try {
+      const updated =
+        confirmControl.type === 'KILL_SWITCH'
+          ? await toggleKillSwitchApi(confirmControl.nextValue, controlReason, 'INT 04 Operator')
+          : await toggleQueuePauseApi(confirmControl.nextValue, controlReason, 'INT 04 Operator');
+
+      setSafety(updated);
+      const freshAudits = await fetchSafetyAuditLogsApi().catch(() => backendSafetyAudits);
+      setBackendSafetyAudits(freshAudits);
+      setControlReason('');
+      setConfirmControl(null);
+    } catch (err) {
+      setControlError(
+        err instanceof Error ? err.message : 'Lỗi kết nối Backend khi cập nhật SafetyControls.'
+      );
+    } finally {
+      setControlSubmitting(false);
+    }
   };
+
+  const isSourceFresh = systemHealthy === true && syncAgeSeconds <= 60;
 
   return (
     <div className="flex-1 p-6 bg-slate-50 overflow-y-auto space-y-6">
@@ -190,7 +252,7 @@ import {
         </div>
       )}
 
-      {/* Top Navigation Bar Tabs + Source Freshness & Observation Window (ARC 06) */}
+      {/* Top Navigation Bar Tabs + Source Freshness & Observation Window (ARC 06 / EVT 07) */}
       <div className="flex flex-wrap justify-between items-center border-b border-slate-200 pb-2 gap-4">
         <div className="flex space-x-6 text-xs font-bold text-slate-500">
           <button
@@ -221,7 +283,7 @@ import {
                 : 'hover:text-slate-800'
             }`}
           >
-            Suppression & Safety
+            Suppression &amp; Safety
           </button>
           <button
             onClick={() => setActiveTab('audit')}
@@ -238,19 +300,28 @@ import {
           </button>
         </div>
 
-        <div className="flex items-center gap-3 text-[11px] text-slate-500">
+        <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-slate-500">
           <span className="bg-white border border-slate-200 px-2.5 py-1 rounded-md font-medium">
             Window: <strong>7-Day Episode / 14-Day Observation</strong>
+          </span>
+          <span
+            className={`border px-2.5 py-1 rounded-md font-mono font-bold ${
+              isSourceFresh
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                : 'bg-amber-50 border-amber-200 text-amber-700'
+            }`}
+          >
+            Source Freshness: {isSourceFresh ? `FRESH (${syncAgeSeconds}s)` : `STALE (${syncAgeSeconds}s)`}
           </span>
           <span className="bg-white border border-slate-200 px-2.5 py-1 rounded-md font-medium">
             Last Sync: <strong>{formatVietnamTime(lastSyncedAt)}</strong>
           </span>
           <div>
-            System Status:{' '}
+            API:{' '}
             {systemHealthy === null ? (
               <span className="text-slate-500 font-bold">CONNECTING...</span>
             ) : systemHealthy ? (
-              <span className="text-emerald-600 font-bold">LIVE API CONNECTED</span>
+              <span className="text-emerald-600 font-bold">LIVE CONNECTED</span>
             ) : (
               <span className="text-red-600 font-bold">OFFLINE / HOLD</span>
             )}
@@ -258,7 +329,7 @@ import {
           <button
             onClick={fetchDashboardData}
             disabled={loading}
-            title="Refresh metrics"
+            title="Refresh metrics & safety state"
             className="p-1.5 bg-white border border-slate-200 rounded-md hover:bg-slate-100 text-slate-600"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
@@ -271,25 +342,42 @@ import {
         <div className="flex items-center gap-2.5">
           <ShieldCheck size={18} className="text-blue-600" />
           <div>
-            <h3 className="text-xs font-bold text-slate-800">
-              Operational Safety Controls (ARC 07 / OPS 02)
+            <h3 className="text-xs font-bold text-slate-800 flex items-center gap-2">
+              <span>Operational Safety Controls (ARC 07 / OPS 02)</span>
+              <span
+                className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold ${
+                  safety.globalKillSwitch
+                    ? 'bg-red-100 text-red-700'
+                    : safety.queuePaused
+                    ? 'bg-amber-100 text-amber-800'
+                    : 'bg-emerald-100 text-emerald-700'
+                }`}
+              >
+                {safety.globalKillSwitch
+                  ? 'KILL-SWITCH ON'
+                  : safety.queuePaused
+                  ? 'QUEUE PAUSED'
+                  : 'NORMAL'}
+              </span>
             </h3>
             <p className="text-[11px] text-slate-500">
-              Real-time emergency stop & queue pause synchronized with Staff Help Queue
+              Real-time emergency stop &amp; queue pause persisted via Backend API (/api/v1/safety)
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          {/* Queue Pause Toggle */}
           <button
-            onClick={() =>
+            onClick={() => {
+              setControlReason('');
+              setControlError(null);
               setConfirmControl({
                 type: 'QUEUE_PAUSE',
                 nextValue: !safety.queuePaused,
-              })
-            }
-            className={`px-3.5 py-2 rounded-lg text-xs font-bold border flex items-center gap-2 transition-colors ${
+              });
+            }}
+            disabled={safety.globalKillSwitch}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold border flex items-center gap-2 transition-colors disabled:opacity-50 ${
               safety.queuePaused
                 ? 'bg-amber-600 text-white border-amber-700 hover:bg-amber-700'
                 : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
@@ -299,14 +387,15 @@ import {
             {safety.queuePaused ? 'Queue Paused (Click to Resume)' : 'Pause Help Queue'}
           </button>
 
-          {/* Global Kill-Switch Toggle */}
           <button
-            onClick={() =>
+            onClick={() => {
+              setControlReason('');
+              setControlError(null);
               setConfirmControl({
                 type: 'KILL_SWITCH',
                 nextValue: !safety.globalKillSwitch,
-              })
-            }
+              });
+            }}
             className={`px-3.5 py-2 rounded-lg text-xs font-bold border flex items-center gap-2 transition-colors ${
               safety.globalKillSwitch
                 ? 'bg-red-600 text-white border-red-700 hover:bg-red-700'
@@ -332,41 +421,61 @@ import {
                 {confirmControl.type === 'KILL_SWITCH'
                   ? 'Global Kill-Switch'
                   : 'Help Queue Pause'}{' '}
-                Change
+                ({confirmControl.nextValue ? 'ACTIVATE' : 'RESTORE'})
               </h4>
             </div>
             <p className="text-xs text-slate-600">
-              Per SEC 04 & ARC 07, every operational stop or resume action requires an explicit audit
-              reason recorded with actor and Asia/Ho_Chi_Minh timestamp.
+              Per SEC 04 &amp; ARC 07, every operational stop or resume action requires an explicit audit
+              reason (min 10 chars) persisted to Backend Audit Trail.
             </p>
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                Mandatory Audit Reason *
-              </label>
-              <input
-                type="text"
+              <div className="flex justify-between items-center mb-1">
+                <label className="text-[11px] font-bold text-slate-700">
+                  Mandatory Audit Reason *
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setControlReason(
+                      confirmControl.nextValue
+                        ? 'Tạm dừng khẩn cấp để kiểm tra an toàn kết nối Core Banking (OPS 02).'
+                        : 'Hoàn tất kiểm tra an toàn hệ thống, khôi phục vận hành bình thường.'
+                    )
+                  }
+                  className="text-[10px] text-blue-600 hover:underline font-semibold"
+                >
+                  + Điền mẫu chuẩn
+                </button>
+              </div>
+              <textarea
+                rows={3}
                 value={controlReason}
                 onChange={(e) => setControlReason(e.target.value)}
-                placeholder="e.g., Bank SMS gateway maintenance / Gate G4 emergency drill"
+                placeholder="Nhập rõ lý do thực hiện thao tác kiểm soát an toàn (tối thiểu 10 ký tự)..."
                 className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500"
               />
+              {controlError && (
+                <p className="text-[11px] text-red-600 font-semibold mt-1">{controlError}</p>
+              )}
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => {
                   setConfirmControl(null);
                   setControlReason('');
+                  setControlError(null);
                 }}
+                disabled={controlSubmitting}
                 className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmSafetyChange}
-                disabled={!controlReason.trim()}
+                disabled={controlSubmitting || controlReason.trim().length < 10}
                 className="px-4 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 rounded-lg"
               >
-                Confirm & Log Audit
+                {controlSubmitting ? 'Saving...' : 'Confirm & Log Audit'}
               </button>
             </div>
           </div>
@@ -421,12 +530,11 @@ import {
       {activeTab === 'monitoring' && (
         <div className="grid grid-cols-12 gap-6">
           <div className="col-span-7 space-y-6">
-            {/* Event Intake Breakdown Card */}
             <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
               <div className="flex justify-between items-center">
                 <div>
                   <h4 className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                    <Activity size={16} className="text-blue-500" /> Event Intake & Hold Breakdown
+                    <Activity size={16} className="text-blue-500" /> Event Intake &amp; Hold Breakdown
                   </h4>
                   <div className="text-2xl font-extrabold text-slate-800 mt-1">
                     {totalEvents}{' '}
@@ -462,7 +570,6 @@ import {
               </div>
             </div>
 
-            {/* SMS & Dispatch Safety Gate Status */}
             <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
               <div className="flex justify-between items-center">
                 <div>
@@ -480,18 +587,17 @@ import {
                 </span>
               </div>
               <p className="text-xs text-slate-500">
-                Per REC 06 & ARC 05, reminders are never dispatched blindly on timer expiry; each
+                Per REC 06 &amp; ARC 05, reminders are never dispatched blindly on timer expiry; each
                 attempt re-validates fresh application status (&le;60s) and contact authority.
               </p>
             </div>
           </div>
 
-          {/* Right Area (40%): Observation Window & Camunda Sync */}
           <div className="col-span-5 bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
             <div>
               <div className="flex justify-between items-center mb-4 pb-2 border-b border-slate-100">
                 <h4 className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                  <Clock size={16} className="text-amber-500" /> Observation Window & Policy Rules
+                  <Clock size={16} className="text-amber-500" /> Observation Window &amp; Policy Rules
                 </h4>
                 <span className="text-[10px] text-slate-500 font-semibold">REC 01 / REC 04</span>
               </div>
@@ -510,7 +616,7 @@ import {
                   <span className="font-bold text-slate-800">14 Days Post-Assignment</span>
                 </div>
                 <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 flex justify-between">
-                  <span className="text-slate-600">Contact Cap & Hours (VN)</span>
+                  <span className="text-slate-600">Contact Cap &amp; Hours (VN)</span>
                   <span className="font-bold text-slate-800">Max 2 SMS / 7d (09:00–18:00)</span>
                 </div>
               </div>
@@ -519,20 +625,20 @@ import {
             <div className="mt-6 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
               <span>Camunda 8 Orchestration Sync</span>
               <span className="flex items-center gap-1 text-emerald-600 font-bold">
-                <CheckCircle2 size={13} /> Active & Monitored
+                <CheckCircle2 size={13} /> Active &amp; Monitored
               </span>
             </div>
           </div>
         </div>
       )}
 
-      {/* TAB 2: EVALUATION (AT 07 / Annex E) */}
+      {/* TAB 2: EVALUATION */}
       {activeTab === 'evaluation' && (
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
           <div className="flex justify-between items-center border-b border-slate-100 pb-3">
             <div>
               <h4 className="text-sm font-bold text-slate-800">
-                Controlled Experiment & Outcome Maturation (AT 07 / EVAL 01–03)
+                Controlled Experiment &amp; Outcome Maturation (AT 07 / EVAL 01–03)
               </h4>
               <p className="text-xs text-slate-500">
                 Intention-to-treat comparison between Recovery Treatment and Usual Service Control
@@ -582,7 +688,7 @@ import {
       {activeTab === 'suppression' && (
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
           <h4 className="text-sm font-bold text-slate-800">
-            Active Suppression & Privacy Guardrails (REC 02–05 / SEC 03)
+            Active Suppression &amp; Privacy Guardrails (REC 02–05 / SEC 03)
           </h4>
           <div className="grid grid-cols-2 gap-4 text-xs">
             <div className="p-4 rounded-lg border border-slate-200 space-y-1.5">
@@ -593,7 +699,7 @@ import {
               </p>
             </div>
             <div className="p-4 rounded-lg border border-slate-200 space-y-1.5">
-              <div className="font-bold text-slate-800">Immediate Opt-Out & Hold Enforcement</div>
+              <div className="font-bold text-slate-800">Immediate Opt-Out &amp; Hold Enforcement</div>
               <p className="text-slate-600">
                 Uncached preference check required before dispatch. Missing status or stale data
                 (&gt;60s) automatically routes to SAFE_HOLD.
@@ -613,7 +719,7 @@ import {
                 Trail (SEC 04)
               </h4>
               <p className="text-xs text-slate-500">
-                Chronological record of staff resolutions, kill-switch toggles, and queue pauses
+                Live Backend records of staff resolutions, kill-switch toggles, and queue pauses
                 (PII masked per SEC 03)
               </p>
             </div>
@@ -678,9 +784,9 @@ import {
                       <td className="py-2.5 px-3">
                         <span
                           className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                            log.action.includes('KILL_SWITCH')
+                            log.action.includes('KILL_SWITCH') || log.action.includes('ENABLE')
                               ? 'bg-red-100 text-red-700'
-                              : log.action.includes('QUEUE_')
+                              : log.action.includes('QUEUE_') || log.action.includes('PAUSE')
                               ? 'bg-amber-100 text-amber-800'
                               : log.action === 'TASK_RETRIED'
                               ? 'bg-emerald-100 text-emerald-700'

@@ -16,10 +16,10 @@ public class SuppressionClient {
         this.restClient = restClientBuilder.baseUrl(baseUrl).build();
     }
 
-    public Decision checkBeforeSend(String applicantKey) {
+    public Decision checkBeforeSend(String customerRefId, String applicationId) {
         Decision decision = restClient.post()
                 .uri("/check-before-send")
-                .body(new CheckBeforeSendRequest(applicantKey))
+                .body(new CheckBeforeSendRequest(customerRefId, applicationId))
                 .retrieve()
                 .body(Decision.class);
         if (decision == null || decision.reason() == null || decision.reason().isBlank()) {
@@ -29,7 +29,8 @@ public class SuppressionClient {
     }
 
     private record CheckBeforeSendRequest(
-            @JsonProperty("applicant_key") String applicantKey) {
+            @JsonProperty("customerRefId") String customerRefId,
+            @JsonProperty("applicationId") String applicationId) {
     }
 
     public record Decision(boolean allowed, String reason) {

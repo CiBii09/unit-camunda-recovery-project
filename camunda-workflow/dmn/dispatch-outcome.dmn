@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+             id="Definitions_DispatchOutcome"
+             name="Dispatch outcome decisions"
+             namespace="https://unit.example/camunda/sms-recovery">
+  <decision id="dispatchOutcomeDecision" name="Dispatch outcome">
+    <decisionTable id="DispatchOutcomeTable" hitPolicy="FIRST">
+      <input id="Input_Status">
+        <inputExpression id="InputExpression_Status" typeRef="string">
+          <text>status</text>
+        </inputExpression>
+      </input>
+      <input id="Input_AttemptNumber">
+        <inputExpression id="InputExpression_AttemptNumber" typeRef="integer">
+          <text>attemptNumber</text>
+        </inputExpression>
+      </input>
+      <output id="Output_DecisionResult" name="decisionResult" typeRef="string" />
+      <rule id="Rule_SafeHold">
+        <inputEntry id="SafeHold_Status"><text>"SAFE_HOLD"</text></inputEntry>
+        <inputEntry id="SafeHold_Attempt"><text>-</text></inputEntry>
+        <outputEntry id="SafeHold_Result"><text>"SAFE_HOLD"</text></outputEntry>
+      </rule>
+      <rule id="Rule_DeadLetter">
+        <inputEntry id="DeadLetter_Status"><text>"DEAD_LETTER"</text></inputEntry>
+        <inputEntry id="DeadLetter_Attempt"><text>-</text></inputEntry>
+        <outputEntry id="DeadLetter_Result"><text>"DEAD_LETTER"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Suppressed">
+        <inputEntry id="Suppressed_Status"><text>"SUPPRESSED"</text></inputEntry>
+        <inputEntry id="Suppressed_Attempt"><text>-</text></inputEntry>
+        <outputEntry id="Suppressed_Result"><text>"COMPLETE"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Sent_FirstAttempt">
+        <inputEntry id="FirstAttempt_Status"><text>"SENT"</text></inputEntry>
+        <inputEntry id="FirstAttempt_Number"><text>0</text></inputEntry>
+        <outputEntry id="FirstAttempt_Result"><text>"WAIT_24H"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Sent_SecondAttempt">
+        <inputEntry id="SecondAttempt_Status"><text>"SENT"</text></inputEntry>
+        <inputEntry id="SecondAttempt_Number"><text>1</text></inputEntry>
+        <outputEntry id="SecondAttempt_Result"><text>"WAIT_48H"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Sent_ThirdAttempt">
+        <inputEntry id="ThirdAttempt_Status"><text>"SENT"</text></inputEntry>
+        <inputEntry id="ThirdAttempt_Number"><text>2</text></inputEntry>
+        <outputEntry id="ThirdAttempt_Result"><text>"WAIT_7D"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Sent_Complete">
+        <inputEntry id="SentComplete_Status"><text>"SENT"</text></inputEntry>
+        <inputEntry id="SentComplete_Attempt"><text>&gt;= 3</text></inputEntry>
+        <outputEntry id="SentComplete_Result"><text>"COMPLETE"</text></outputEntry>
+      </rule>
+      <rule id="Rule_Default">
+        <inputEntry id="Default_Status"><text>-</text></inputEntry>
+        <inputEntry id="Default_Attempt"><text>-</text></inputEntry>
+        <outputEntry id="Default_Result"><text>"DEAD_LETTER"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

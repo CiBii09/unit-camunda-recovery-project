@@ -31,7 +31,13 @@ services:
       - SPRING_PROFILES_ACTIVE=broker
       - ZEEBE_BROKER_DATA_DISK_USAGE_WARNING_THRESHOLD=0.9
       - ZEEBE_BROKER_DATA_DISK_USAGE_REGS_THRESHOLD=0.95
+      - ZEEBE_BROKER_EXPORTERS_ELASTICSEARCH_CLASSNAME=io.camunda.zeebe.exporter.ElasticsearchExporter
+      - ZEEBE_BROKER_EXPORTERS_ELASTICSEARCH_ARGS_URL=http://elasticsearch:9200
+      - ZEEBE_BROKER_EXPORTERS_ELASTICSEARCH_ARGS_INDEX_PREFIX=zeebe-record
     restart: always
+    depends_on:
+      elasticsearch:
+        condition: service_started
     networks:
       - camunda-net
 
@@ -57,12 +63,17 @@ services:
     environment:
       - SPRING_PROFILES_ACTIVE=auth,operate
       - CAMUNDA_OPERATE_ELASTICSEARCH_URL=http://elasticsearch:9200
-      - ZEEBE_BROKER_CONTACTPOINT=zeebe:26500
+      - CAMUNDA_OPERATE_ZEEBEELASTICSEARCH_URL=http://elasticsearch:9200
+      - CAMUNDA_OPERATE_ZEEBE_GATEWAYADDRESS=zeebe:26500
+      - CAMUNDA_OPERATE_ZEEBE_CONTACTPOINT=zeebe:26500
+      - ZEEBE_CLIENT_BROKER_GATEWAY-ADDRESS=zeebe:26500
       - CAMUNDA_OPERATE_SECURITY_AUTHENTICATION_MODE=none
     restart: always
     depends_on:
-      - zeebe
-      - elasticsearch
+      zeebe:
+        condition: service_started
+      elasticsearch:
+        condition: service_started
     networks:
       - camunda-net
 
@@ -74,12 +85,18 @@ services:
     environment:
       - SPRING_PROFILES_ACTIVE=auth,tasklist
       - CAMUNDA_TASKLIST_ELASTICSEARCH_URL=http://elasticsearch:9200
-      - ZEEBE_BROKER_CONTACTPOINT=zeebe:26500
+      - CAMUNDA_TASKLIST_ZEEBEELASTICSEARCH_URL=http://elasticsearch:9200
+      - CAMUNDA_TASKLIST_ZEEBE_GATEWAYADRESS=zeebe:26500
+      - CAMUNDA_TASKLIST_ZEEBE_GATEWAYADDRESS=zeebe:26500
+      - CAMUNDA_TASKLIST_ZEEBE_CONTACTPOINT=zeebe:26500
+      - ZEEBE_CLIENT_BROKER_GATEWAY-ADDRESS=zeebe:26500
       - CAMUNDA_TASKLIST_SECURITY_AUTHENTICATION_MODE=none
     restart: always
     depends_on:
-      - zeebe
-      - elasticsearch
+      zeebe:
+        condition: service_started
+      elasticsearch:
+        condition: service_started
     networks:
       - camunda-net
 

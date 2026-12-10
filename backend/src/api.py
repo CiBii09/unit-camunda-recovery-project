@@ -1,8 +1,9 @@
 ﻿import os
+import secrets
 from pathlib import Path
 from typing import Literal
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -12,6 +13,7 @@ from src.event_processor import EventProcessor
 from src.experiment_service import ExperimentService
 from src.help_queue_service import HelpQueueService
 from src.safety_control_service import SafetyControlService
+from src.sms_payload_service import SmsPayloadService, SmsPayloadUnavailable
 
 
 app = FastAPI(
@@ -52,6 +54,7 @@ dashboard_metrics_service = DashboardMetricsService()
 safety_control_service = SafetyControlService(
     os.getenv("SAFETY_CONTROLS_DB_PATH")
 )
+sms_payload_service = SmsPayloadService()
 
 
 class StrictRequest(BaseModel):
@@ -75,6 +78,18 @@ class ResolveTaskRequest(StrictRequest):
     note: str = Field(default="", max_length=1000)
 
 
+class CamundaDeadLetterRequest(StrictRequest):
+    process_instance_key: int = Field(gt=0)
+    job_key: int = Field(gt=0)
+    task_type: str = Field(min_length=1, max_length=128)
+    retries_remaining: int = Field(ge=0)
+
+
+class CamundaSmsPayloadRequest(StrictRequest):
+    customer_ref_id: str = Field(alias="customerRefId", min_length=1)
+    application_id: str = Field(alias="applicationId", min_length=1)
+
+
 class KillSwitchRequest(StrictRequest):
     enabled: bool
     reason: str = Field(min_length=1, max_length=1000)
@@ -90,6 +105,38 @@ class QueuePauseRequest(StrictRequest):
 @app.get("/api/v1/safety/status")
 def get_safety_status():
     return safety_control_service.get_status()
+
+
+@app.post("/api/v1/camunda/sms-payload")
+def get_camunda_sms_payload(
+    request: CamundaSmsPayloadRequest,
+    response: Response,
+    authorization: str | None = Header(default=None),
+):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    expected_token = os.getenv("WORKER_API_TOKEN", "")
+    if not expected_token:
+        raise HTTPException(
+            status_code=503,
+            detail="Camunda worker API authentication is not configured",
+        )
+    if not isinstance(authorization, str) or not secrets.compare_digest(
+        authorization, f"Bearer {expected_token}"
+    ):
+        raise HTTPException(status_code=401, detail="Invalid worker credentials")
+
+    try:
+        payload = sms_payload_service.get_payload(
+            customer_ref_id=request.customer_ref_id,
+            application_id=request.application_id,
+        )
+        return {
+            "phoneNumber": payload["phoneNumber"],
+            "messageContent": payload["messageContent"],
+        }
+    except SmsPayloadUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.post("/api/v1/safety/kill-switch")
@@ -202,6 +249,34 @@ def get_help_queue(
     }
 
 
+@app.post("/api/camunda/dead-letter", status_code=201)
+def create_camunda_dead_letter(request: CamundaDeadLetterRequest):
+    """Persist an exhausted Camunda worker job as an operator-owned queue task."""
+    event = {
+        "event_id": f"camunda-job-{request.job_key}",
+        "event_type": "CAMUNDA_WORKER_FAILURE",
+        "source": "CAMUNDA",
+        "process_instance_key": request.process_instance_key,
+        "job_key": request.job_key,
+        "task_type": request.task_type,
+        "retries_remaining": request.retries_remaining,
+    }
+    result = {
+        "status": "SAFE_HOLD",
+        "reason": (
+            f"Worker task {request.task_type} exhausted its retry policy "
+            f"(job {request.job_key}, process {request.process_instance_key}). "
+            "Review the worker logs before starting a new process."
+        ),
+    }
+    task = help_queue_service.create_task(event, result)
+    return {
+        "id": task["id"],
+        "opaqueRef": task["opaqueRef"],
+        "status": task["status"],
+    }
+
+
 @app.post("/api/tasks/{task_id}/resolve")
 def resolve_help_queue_task(
     task_id: str,
@@ -215,6 +290,11 @@ def resolve_help_queue_task(
     """
 
     def retry_handler(original_event):
+        if original_event.get("event_type") == "CAMUNDA_WORKER_FAILURE":
+            raise ValueError(
+                "Camunda worker failures must be retried by starting a new process "
+                "after staff review"
+            )
         retry_result = event_processor.process_event(
             event=original_event
         )

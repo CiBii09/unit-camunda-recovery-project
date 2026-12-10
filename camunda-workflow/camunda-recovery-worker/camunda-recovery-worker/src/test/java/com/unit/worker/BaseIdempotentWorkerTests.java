@@ -34,16 +34,21 @@ class BaseIdempotentWorkerTests {
         long jobKey = 101L;
         JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
         ActivatedJob job = activatedJob(jobKey);
+        ActivatedJob redelivery = activatedJob(jobKey + 1);
         CountingWorker worker = new CountingWorker(
-                idempotencyStore, retryPolicy, "test:" + UUID.randomUUID(), false);
+                idempotencyStore, retryPolicy, mock(DeadLetterClient.class),
+                "test:" + UUID.randomUUID(), false);
 
         worker.handleJob(client, job);
-        worker.handleJob(client, job);
+        worker.handleJob(client, redelivery);
 
         assertEquals(1, worker.executionCount());
-        verify(client, times(2)).newCompleteCommand(jobKey);
-        verify(client.newCompleteCommand(jobKey), times(2))
-                .variables(java.util.Map.of("dispatchDecision", "TEST_COMPLETED"));
+        verify(client).newCompleteCommand(jobKey);
+        verify(client).newCompleteCommand(jobKey + 1);
+        verify(client.newCompleteCommand(jobKey), times(1))
+                .variables(java.util.Map.of("status", "TEST_COMPLETED"));
+        verify(client.newCompleteCommand(jobKey + 1), times(1))
+                .variables(java.util.Map.of("status", "TEST_COMPLETED"));
     }
 
     @Test
@@ -52,7 +57,8 @@ class BaseIdempotentWorkerTests {
         JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
         ActivatedJob job = activatedJob(jobKey);
         CountingWorker worker = new CountingWorker(
-                idempotencyStore, retryPolicy, "test:" + UUID.randomUUID(), true);
+                idempotencyStore, retryPolicy, mock(DeadLetterClient.class),
+                "test:" + UUID.randomUUID(), true);
 
         worker.handleJob(client, job);
         worker.handleJob(client, job);
@@ -67,7 +73,8 @@ class BaseIdempotentWorkerTests {
         JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
         ActivatedJob job = activatedJob(jobKey);
         SafeRetryWorker worker = new SafeRetryWorker(
-                idempotencyStore, retryPolicy, "test:" + UUID.randomUUID());
+                idempotencyStore, retryPolicy, mock(DeadLetterClient.class),
+                "test:" + UUID.randomUUID());
 
         worker.handleJob(client, job);
         worker.handleJob(client, job);
@@ -83,7 +90,8 @@ class BaseIdempotentWorkerTests {
         JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
         ActivatedJob job = activatedJob(jobKey);
         SafeHoldThenSendWorker worker = new SafeHoldThenSendWorker(
-                idempotencyStore, retryPolicy, "test:" + UUID.randomUUID());
+                idempotencyStore, retryPolicy, mock(DeadLetterClient.class),
+                "test:" + UUID.randomUUID());
 
         worker.handleJob(client, job);
         worker.handleJob(client, job);
@@ -110,9 +118,10 @@ class BaseIdempotentWorkerTests {
         private CountingWorker(
                 IdempotencyStore idempotencyStore,
                 WorkerRetryPolicy retryPolicy,
+                DeadLetterClient deadLetterClient,
                 String idempotencyKey,
                 boolean failAfterSideEffect) {
-            super(idempotencyStore, retryPolicy);
+            super(idempotencyStore, retryPolicy, deadLetterClient);
             this.idempotencyKey = idempotencyKey;
             this.failAfterSideEffect = failAfterSideEffect;
         }
@@ -124,13 +133,14 @@ class BaseIdempotentWorkerTests {
 
         @Override
         protected WorkerResult executeBusinessLogic(
-                JobClient client, ActivatedJob job, String idempotencyKey) throws Exception {
+                JobClient client, ActivatedJob job, String idempotencyKey, String claimToken) throws Exception {
             executionCount.incrementAndGet();
             if (failAfterSideEffect) {
-                throw new Exception("Simulated timeout after side effect");
+                markSideEffectStarted(idempotencyKey, claimToken);
+                throw new UncertainSideEffectException("Simulated timeout after side effect", null);
             }
             return WorkerResult.completed(java.util.Map.of(
-                    "dispatchDecision", "TEST_COMPLETED"));
+                    "status", "TEST_COMPLETED"));
         }
 
         private int executionCount() {
@@ -146,8 +156,9 @@ class BaseIdempotentWorkerTests {
         private SafeRetryWorker(
                 IdempotencyStore idempotencyStore,
                 WorkerRetryPolicy retryPolicy,
+                DeadLetterClient deadLetterClient,
                 String idempotencyKey) {
-            super(idempotencyStore, retryPolicy);
+            super(idempotencyStore, retryPolicy, deadLetterClient);
             this.idempotencyKey = idempotencyKey;
         }
 
@@ -158,7 +169,7 @@ class BaseIdempotentWorkerTests {
 
         @Override
         protected WorkerResult executeBusinessLogic(
-                JobClient client, ActivatedJob job, String idempotencyKey) throws Exception {
+                JobClient client, ActivatedJob job, String idempotencyKey, String claimToken) throws Exception {
             if (executionCount.incrementAndGet() == 1) {
                 throw new SafeToRetryException("Failure before side effect", null);
             }
@@ -178,8 +189,9 @@ class BaseIdempotentWorkerTests {
         private SafeHoldThenSendWorker(
                 IdempotencyStore idempotencyStore,
                 WorkerRetryPolicy retryPolicy,
+                DeadLetterClient deadLetterClient,
                 String idempotencyKey) {
-            super(idempotencyStore, retryPolicy);
+            super(idempotencyStore, retryPolicy, deadLetterClient);
             this.idempotencyKey = idempotencyKey;
         }
 
@@ -190,13 +202,12 @@ class BaseIdempotentWorkerTests {
 
         @Override
         protected WorkerResult executeBusinessLogic(
-                JobClient client, ActivatedJob job, String idempotencyKey) {
+            JobClient client, ActivatedJob job, String idempotencyKey, String claimToken) {
             if (executionCount.incrementAndGet() == 1) {
                 return WorkerResult.safeHold(java.util.Map.of(
-                        "dispatchDecision", "SAFE_HOLD",
-                        "blockReason", "KILL_SWITCH_ACTIVE"));
+                    "status", "SAFE_HOLD"));
             }
-            return WorkerResult.completed(java.util.Map.of("dispatchDecision", "SENT"));
+            return WorkerResult.completed(java.util.Map.of("status", "SENT"));
         }
 
         private int executionCount() {

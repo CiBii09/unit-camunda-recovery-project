@@ -6,8 +6,6 @@ import io.camunda.zeebe.spring.client.annotation.ZeebeWorker;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Slf4j
@@ -16,17 +14,21 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
 
     private final SuppressionClient suppressionClient;
     private final SmsGatewayClient smsGatewayClient;
+    private final CustomerContactClient customerContactClient;
     private final SafetyControlClient safetyControlClient;
 
     public DispatchSmsWorker(
             IdempotencyStore idempotencyStore,
             WorkerRetryPolicy retryPolicy,
+            DeadLetterClient deadLetterClient,
             SuppressionClient suppressionClient,
             SmsGatewayClient smsGatewayClient,
+            CustomerContactClient customerContactClient,
             SafetyControlClient safetyControlClient) {
-        super(idempotencyStore, retryPolicy);
+        super(idempotencyStore, retryPolicy, deadLetterClient);
         this.suppressionClient = suppressionClient;
         this.smsGatewayClient = smsGatewayClient;
+        this.customerContactClient = customerContactClient;
         this.safetyControlClient = safetyControlClient;
     }
 
@@ -42,68 +44,59 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
     }
 
     @Override
-    protected String getIdempotencyKey(ActivatedJob job) {
-        Object requestId = job.getVariablesAsMap().get("requestId");
-        if (!(requestId instanceof String) || ((String) requestId).isBlank()) {
-            throw new IllegalArgumentException("Required variable 'requestId' is missing or blank");
-        }
-        return "dispatch-sms-task:" + requestId;
-    }
-
-    @Override
-    protected WorkerResult executeBusinessLogic(JobClient client, ActivatedJob job, String idempotencyKey)
-            throws Exception {
+    protected WorkerResult executeBusinessLogic(
+            JobClient client, ActivatedJob job, String idempotencyKey, String claimToken) throws Exception {
         SafetyControlClient.SafetyStatus safetyStatus = checkSafetyOrHold(job, idempotencyKey);
         if (safetyStatus == null || safetyStatus.blocksDispatch()) {
-            return safeHold(safetyStatus, "SAFETY_CONTROL_BLOCKED", idempotencyKey);
+            return safeHold(safetyStatus, idempotencyKey);
         }
 
-        Object applicantKey = job.getVariablesAsMap().get("applicant_key");
-        if (!(applicantKey instanceof String) || ((String) applicantKey).isBlank()) {
-            throw new SafeToRetryException(
-                    "Required variable 'applicant_key' is missing or blank", null);
-        }
+        Map<String, Object> variables = job.getVariablesAsMap();
+        String customerRefId = requiredString(variables, "customerRefId");
+        String applicationId = requiredString(variables, "applicationId");
 
         SuppressionClient.Decision decision;
         try {
-            decision = suppressionClient.checkBeforeSend((String) applicantKey);
+            decision = suppressionClient.checkBeforeSend(customerRefId, applicationId);
         } catch (Exception e) {
             throw new SafeToRetryException("Suppression service check failed", e);
         }
         if (!decision.allowed()) {
-            log.info("Không gửi SMS do cổng suppression từ chối [IdempotencyKey: {}, Reason: {}]",
-                    idempotencyKey, decision.reason());
-            return WorkerResult.completed(Map.of(
-                    "dispatchDecision", "SUPPRESSED",
-                    "blockReason", decision.reason()));
+            log.info("Không gửi SMS do cổng suppression từ chối [IdempotencyKey: {}]", idempotencyKey);
+            return WorkerResult.completed(Map.of("status", "SUPPRESSED"));
         }
 
         safetyStatus = checkSafetyOrHold(job, idempotencyKey);
         if (safetyStatus == null || safetyStatus.blocksDispatch()) {
-            return safeHold(safetyStatus, "SAFETY_CONTROL_BLOCKED", idempotencyKey);
+            return safeHold(safetyStatus, idempotencyKey);
         }
 
-        String requestId = (String) job.getVariablesAsMap().get("requestId");
-        Object messageContent = job.getVariablesAsMap().get("messageContent");
-        SmsGatewayClient.GatewayReceipt receipt;
+        CustomerContactClient.SmsPayload smsPayload;
         try {
-            receipt = smsGatewayClient.send(
-                    requestId,
-                    job.getRetries(),
-                    messageContent instanceof String ? (String) messageContent : "");
+            smsPayload = customerContactClient.getSmsPayload(customerRefId, applicationId);
         } catch (Exception e) {
-            throw new SafeToRetryException(
-                    "SMS gateway request failed; retry uses the same idempotent requestId", e);
+            throw new SafeToRetryException("Could not retrieve SMS delivery data from the backend", e);
         }
-        log.info("Đã gửi yêu cầu SMS [IdempotencyKey: {}, RequestId: {}]",
-                idempotencyKey, requestId);
-        Map<String, Object> processVariables = new LinkedHashMap<>();
-        processVariables.put("dispatchDecision", "SENT");
-        processVariables.put("gatewayStatus", receipt.status());
-        addIfPresent(processVariables, "gatewayMessageId", receipt.gatewayMessageId());
-        addIfPresent(processVariables, "deliveryStatus", receipt.deliveryStatus());
-        addIfPresent(processVariables, "sentAt", receipt.sentAt());
-        return WorkerResult.completed(processVariables);
+
+        markSideEffectStarted(idempotencyKey, claimToken);
+        try {
+            smsGatewayClient.send(
+                    idempotencyKey,
+                    job.getRetries(),
+                    smsPayload.phoneNumber(),
+                    smsPayload.messageContent());
+        } catch (SmsGatewayClient.GatewayException e) {
+            if (e.safeToRetry()) {
+                throw new SafeToRetryException("SMS gateway connection failed before sending", e);
+            }
+            throw new UncertainSideEffectException(
+                    "SMS gateway outcome is uncertain; the idempotency claim is retained", e);
+        } catch (Exception e) {
+            throw new UncertainSideEffectException(
+                    "SMS gateway outcome is uncertain; the idempotency claim is retained", e);
+        }
+        log.info("Đã gửi yêu cầu SMS [IdempotencyKey: {}]", idempotencyKey);
+        return WorkerResult.completed(Map.of("status", "SENT"));
     }
 
     private SafetyControlClient.SafetyStatus checkSafetyOrHold(
@@ -118,33 +111,18 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
     }
 
     private WorkerResult safeHold(
-            SafetyControlClient.SafetyStatus status, String fallbackReason, String idempotencyKey) {
-        String blockReason = status == null
-                ? "SAFETY_STATUS_UNAVAILABLE"
-                : status.blockReason();
-        if (blockReason.isBlank()) {
-            blockReason = fallbackReason;
-        }
-
-        Map<String, Object> processVariables = new LinkedHashMap<>();
-        processVariables.put("dispatchDecision", "SAFE_HOLD");
-        processVariables.put("blockReason", blockReason);
-        processVariables.put("safeHoldTimestamp", Instant.now().toString());
-        processVariables.put("resumeRequired", true);
-        processVariables.put("safetyStatusAvailable", status != null);
-        if (status != null) {
-            processVariables.put("safetyKillSwitchActive", status.killSwitchActive());
-            processVariables.put("safetyQueuePaused", status.queuePaused());
-            addIfPresent(processVariables, "safetyLastUpdatedAt", status.lastUpdatedAt());
-        }
+            SafetyControlClient.SafetyStatus status, String idempotencyKey) {
         log.warn("SMS dispatch được chuyển sang Safe Hold [IdempotencyKey: {}, Reason: {}]",
-                idempotencyKey, blockReason);
-        return WorkerResult.safeHold(processVariables);
+                idempotencyKey,
+                status == null ? "SAFETY_STATUS_UNAVAILABLE" : status.blockReason());
+        return WorkerResult.safeHold(Map.of("status", "SAFE_HOLD"));
     }
 
-    private static void addIfPresent(Map<String, Object> variables, String key, String value) {
-        if (value != null && !value.isBlank()) {
-            variables.put(key, value);
+    private static String requiredString(Map<String, Object> variables, String name) {
+        Object value = variables.get(name);
+        if (!(value instanceof String) || ((String) value).isBlank()) {
+            throw new IllegalArgumentException("Required variable '" + name + "' is missing or blank");
         }
+        return (String) value;
     }
 }

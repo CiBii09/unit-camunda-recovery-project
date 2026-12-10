@@ -31,13 +31,26 @@ class CamundaRecoveryWorkerApplicationTests {
 				idempotencyStore.claim(key, UUID.randomUUID().toString()));
 
 		idempotencyStore.markCompleted(
-				key, claimToken, java.util.Map.of("dispatchDecision", "SENT"));
+				key, claimToken, java.util.Map.of("status", "SENT"));
 
 		Assertions.assertEquals(IdempotencyStore.ClaimResult.COMPLETED,
 				idempotencyStore.claim(key, UUID.randomUUID().toString()));
 		Assertions.assertEquals(
-				java.util.Map.of("dispatchDecision", "SENT"),
+				java.util.Map.of("status", "SENT"),
 				idempotencyStore.getCompletionVariables(key));
+	}
+
+	@Test
+	void sideEffectClaimDoesNotExpireIntoASecondSend() {
+		String key = "test-side-effect:" + UUID.randomUUID();
+		String claimToken = UUID.randomUUID().toString();
+
+		Assertions.assertEquals(IdempotencyStore.ClaimResult.CLAIMED,
+				idempotencyStore.claim(key, claimToken));
+		idempotencyStore.markSideEffectStarted(key, claimToken);
+
+		Assertions.assertEquals(IdempotencyStore.ClaimResult.IN_PROGRESS,
+				idempotencyStore.claim(key, UUID.randomUUID().toString()));
 	}
 
 }

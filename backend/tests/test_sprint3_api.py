@@ -98,6 +98,50 @@ def test_help_queue_does_not_expose_applicant_identity(client):
     assert "event_json" not in task
 
 
+def test_camunda_dead_letter_is_saved_idempotently_without_exposing_worker_payload(client):
+    payload = {
+        "process_instance_key": 1234,
+        "job_key": 5678,
+        "task_type": "dispatch-sms-task",
+        "retries_remaining": 0,
+    }
+
+    first = client.post("/api/camunda/dead-letter", json=payload)
+    second = client.post("/api/camunda/dead-letter", json=payload)
+    queue = client.get("/api/help-queue").json()
+
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert first.json()["id"] == second.json()["id"]
+    assert queue["count"] == 1
+    task = queue["tasks"][0]
+    assert task["event_type"] == "CAMUNDA_WORKER_FAILURE"
+    assert "5678" in task["reason"]
+    assert "1234" in task["reason"]
+    assert "event_json" not in task
+
+
+def test_camunda_dead_letter_cannot_be_retried_as_an_event(client):
+    task_response = client.post(
+        "/api/camunda/dead-letter",
+        json={
+            "process_instance_key": 1234,
+            "job_key": 5679,
+            "task_type": "dispatch-sms-task",
+            "retries_remaining": 0,
+        },
+    )
+    task_id = task_response.json()["id"]
+
+    response = client.post(
+        f"/api/tasks/{task_id}/resolve",
+        json={"action": "RETRY", "note": "Reviewed by staff"},
+    )
+
+    assert response.status_code == 422
+    assert "starting a new process" in response.json()["detail"]
+
+
 def test_cancel_task_updates_status(client):
     task = create_test_task()
 

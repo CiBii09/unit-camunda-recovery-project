@@ -1,0 +1,13 @@
+{
+  "components": [
+    {
+      "id": "staff-help-information",
+      "type": "text",
+      "text": "A dispatch failure was routed to the Staff Help Queue. Review and resolve the backend queue task using the process and job keys, then complete this Tasklist task. This process task is terminal; start a new process after resolving the cause."
+    }
+  ],
+  "type": "default",
+  "id": "staff-help-queue-review",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.5.0"
+}

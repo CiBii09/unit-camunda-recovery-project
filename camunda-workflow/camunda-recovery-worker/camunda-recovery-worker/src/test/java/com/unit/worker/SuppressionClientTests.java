@@ -16,19 +16,20 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 class SuppressionClientTests {
 
     @Test
-    void sendsApplicantKeyAndReturnsSuppressionDecision() {
+    void sendsOpaqueReferencesAndReturnsSuppressionDecision() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         SuppressionClient client = new SuppressionClient(builder, "http://localhost:8001");
 
         server.expect(requestTo("http://localhost:8001/check-before-send"))
                 .andExpect(method(POST))
-                .andExpect(content().json("{\"applicant_key\":\"APL-1\"}"))
+                .andExpect(content().json(
+                        "{\"customerRefId\":\"CREF-1\",\"applicationId\":\"APP-1\"}"))
                 .andRespond(withSuccess(
                         "{\"allowed\":false,\"reason\":\"BLOCK_CONTROL_HOLDOUT\"}",
                         APPLICATION_JSON));
 
-        SuppressionClient.Decision decision = client.checkBeforeSend("APL-1");
+        SuppressionClient.Decision decision = client.checkBeforeSend("CREF-1", "APP-1");
 
         assertFalse(decision.allowed());
         assertEquals("BLOCK_CONTROL_HOLDOUT", decision.reason());

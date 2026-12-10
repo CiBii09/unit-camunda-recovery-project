@@ -28,8 +28,10 @@ class SafetyControlsE2ETests {
         IdempotencyStore store = mock(IdempotencyStore.class);
         WorkerRetryPolicy retryPolicy = new WorkerRetryPolicy(
                 3, Duration.ofSeconds(2), Duration.ofSeconds(30));
+        DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
         SuppressionClient suppressionClient = mock(SuppressionClient.class);
         SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
+        CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
         SafetyControlClient safetyControlClient = mock(SafetyControlClient.class);
         AtomicReference<SafetyControlClient.SafetyStatus> status = new AtomicReference<>(
                 new SafetyControlClient.SafetyStatus(false, false, "test-operator", "start"));
@@ -40,9 +42,11 @@ class SafetyControlsE2ETests {
         when(store.claim(anyString(), anyString()))
                 .thenReturn(IdempotencyStore.ClaimResult.CLAIMED);
         when(safetyControlClient.getStatus()).thenAnswer(invocation -> status.get());
-        when(suppressionClient.checkBeforeSend(anyString()))
+        when(suppressionClient.checkBeforeSend(anyString(), anyString()))
                 .thenReturn(new SuppressionClient.Decision(true, "ALLOW_PASS_TO_NEXT_GATES"));
-        when(smsGatewayClient.send(anyString(), anyInt(), anyString()))
+        when(customerContactClient.getSmsPayload(anyString(), anyString()))
+                .thenReturn(new CustomerContactClient.SmsPayload("+15550000000", "Mock recovery message"));
+        when(smsGatewayClient.send(anyString(), anyInt(), anyString(), anyString()))
                 .thenAnswer(invocation -> {
                     if (status.get().blocksDispatch()) {
                         gatewayCallsWhileBlocked.incrementAndGet();
@@ -53,7 +57,8 @@ class SafetyControlsE2ETests {
                 });
 
         DispatchSmsWorker worker = new DispatchSmsWorker(
-                store, retryPolicy, suppressionClient, smsGatewayClient, safetyControlClient);
+                store, retryPolicy, deadLetterClient, suppressionClient, smsGatewayClient,
+                customerContactClient, safetyControlClient);
         JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
 
         for (int i = 1; i <= 400; i++) {
@@ -91,7 +96,7 @@ class SafetyControlsE2ETests {
         assertEquals(sentBeforePause, sentWhileBlocked);
         verify(store, times(400)).release(anyString(), anyString());
         verify(smsGatewayClient, times(1)).send(
-                eq("REQ-401"), anyInt(), anyString());
+                eq("10401:dispatch_sms:0"), anyInt(), anyString(), anyString());
 
         System.out.printf(
                 "SAFETY_CONTROL event=KILL_SWITCH_ON held=200 sends_while_active=0%n");
@@ -109,12 +114,14 @@ class SafetyControlsE2ETests {
     private static ActivatedJob job(int index) {
         ActivatedJob job = mock(ActivatedJob.class);
         when(job.getKey()).thenReturn((long) index);
+        when(job.getProcessInstanceKey()).thenReturn((long) index + 10_000);
+        when(job.getElementId()).thenReturn("dispatch_sms");
         when(job.getType()).thenReturn("dispatch-sms-task");
         when(job.getRetries()).thenReturn(3);
         when(job.getVariablesAsMap()).thenReturn(Map.of(
-                "requestId", "REQ-" + index,
-                "applicant_key", "APL-" + index,
-                "messageContent", "Mock recovery message"));
+                "customerRefId", "CREF-" + index,
+                "applicationId", "APP-" + index,
+                "attemptNumber", 0));
         return job;
     }
 }

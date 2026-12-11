@@ -20,7 +20,7 @@ import {
   SafetyState,
 } from '../services/safetyAuditStore';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
 
 type QueueFilterStatus = 'OPEN' | 'RESOLVED' | 'CANCELLED' | 'ALL';
 
@@ -103,9 +103,11 @@ export const StaffHelpQueuePage: React.FC = () => {
     const rawRef =
       task.opaque_reference ||
       task.applicant_ref ||
-      task.applicant_key ||
-      task.application_id;
+      task.applicant_key;
     if (rawRef) return rawRef;
+    if (task.application_id) {
+      return `REF-${task.application_id.slice(-6).toUpperCase()}`;
+    }
     const id = getTaskId(task);
     return id ? `REF-${id.slice(0, 8).toUpperCase()}` : '--';
   };
@@ -160,7 +162,7 @@ export const StaffHelpQueuePage: React.FC = () => {
     } catch {
       setFeedback({
         type: 'error',
-        message: 'Không thể kết nối Backend API (http://localhost:8000). Vui lòng kiểm tra server.',
+        message: `Không thể kết nối Backend API (${API_BASE}). Vui lòng kiểm tra server.`,
       });
     } finally {
       setLoading(false);

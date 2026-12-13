@@ -1,12 +1,12 @@
-﻿# Bo Kich ban Nghiep vu Bien (Edge Cases) - Doi soat Dev & QA
+﻿# Bộ Kịch bản Nghiệp vụ Biên (`Edge Cases`) - Đồng bộ API_CONTRACT.md v1.0
 
-| Ma KB | Phan nhom | Tinh huong dau vao / Trigger | Hanh vi mong doi (Expected Behavior) |
+| Mã KB | Phân nhóm | Tình huống đầu vào / Trigger | Hành vi mong đợi (`Expected Behavior`) |
 |---|---|---|---|
-| EC-01 | Trung lap (Duplicate) | Gui trung event/webhook/requestId cung applicationId hoac eventId (DUPLICATE_REQUEST_ID) | He thong idempotent, chi tao 1 episode, bo qua ban tin trung, khong gui SMS lap. |
-| EC-02 | Sai thu tu (Out-of-order) | Su kien cu/tre den sau khi ho so da completed, withdrawn hoac expired | Kiem tra timestamp va Terminal State; bo qua su kien tre, khong ghi de lui trang thai va khong mo lai episode da dong. |
-| EC-03 | Ngoai le (Race condition) | Timer den han gui SMS dung luc phat sinh rut ho so (withdrawn), opt-out hoac doi so lien he | Pre-send check trang thai moi nhat va safety status ngay truoc khi goi SMS Adapter; chan gui ngay, khong ban tin sai trang thai hoac sai SĐT. |
-| EC-04 | Ngoai le (Doi so giua chung) | Dang co tin nhan cho gui/retry cho SĐT cu thi khach doi sang SĐT moi | Huy job/retry tro SĐT cu, khong gui thong tin ho so sang SĐT cu, dong bo lai SĐT moi truoc khi xu ly tiep. |
-| EC-05 | Ngoai le (Het han 7 ngay & Pause) | Ho so cham moc 7 ngay khi dang PAUSED_EXTERNAL hoac chien dich vua bat lai sau tam dung | Ho so qua 7 ngay chuyen EXPIRED va dong luong; chi xu ly tiep cac ho so con hieu luc trong khung 7 ngay. |
-| EC-06 | Ngoai le (Kill-Switch / Queue Pause / API loi) | Bat Kill-Switch, Queue Pause, hoac safety API loi/sai dinh dang | Chan day tin tuc thi, ghi audit log, chuyen Safe Hold (tao user task), nha idempotency claim va giu bien khi redeliver. |
-| EC-07 | Ngoai le (Dieu kien gui & Retry vuot nguong) | Du lieu qua han (STALE_DATA_OVER_60S), ngoai khung gio (OUTSIDE_LEGAL_HOURS), hoac vuot nguong retry gateway | Chan/suppressed dung ma ly do hoac dua vao hang xu ly ngoai le (TASK-5501 / OPEN) de xu ly theo quy trinh. |
-| EC-08 | Yeu cau nhan vien ho tro | Khach yeu cau gap nhan vien ho tro hoac ho so can can thiep thu cong / review Safe Hold | Tam dung luong nhac tu dong cho buoc do, chuyen day du ngu canh (requestId, customerId, phoneNumber, trang thai, ly do) cho nhan vien ho tro va ghi log. |
+| **EC-01** | Trùng lặp (`Duplicate`) | Trùng `event` / `webhook` / `requestId` (`DUPLICATE_REQUEST_ID`) | `Idempotent`, chỉ tạo 1 `episode`, bỏ qua bản tin trùng, không gửi SMS lặp. |
+| **EC-02** | Sai thứ tự (`Out-of-order`) | Sự kiện cũ/trễ sau `completed`, `withdrawn` hoặc `expired` | Kiểm tra `timestamp` & `Terminal State`; không ghi đè lùi và không mở lại `episode`. |
+| **EC-03** | Ngoại lệ (`Race condition`) | `Timer` đến hạn đúng lúc `withdrawn` / `OPT_OUT_LIST` / đổi SĐT | `Pre-send check` trạng thái & `GET /api/v1/safety/status` ngay trước `dispatch`; chặn gửi ngay. |
+| **EC-04** | Ngoại lệ (`Đổi SĐT giữa chừng`) | Đang chờ gửi/`retry` cho SĐT cũ thì đổi SĐT mới | Hủy `job`/`retry` SĐT cũ, không gửi hồ sơ sang SĐT cũ, đồng bộ SĐT mới. |
+| **EC-05** | Ngoại lệ (`Hết hạn 7 ngày & Pause`) | Chạm mốc 7 ngày khi `PAUSED_EXTERNAL` hoặc vừa bật lại chiến dịch | Quá 7 ngày chuyển `EXPIRED` & đóng luồng; chỉ xử lý tiếp hồ sơ còn hiệu lực. |
+| **EC-06** | Ngoại lệ (`Safety Control / API lỗi`) | Bật Kill-Switch (`KILL_SWITCH_ACTIVE`), Queue Pause hoặc safety API lỗi | Chặn đẩy ngay, ghi `auditLogId`, vào `Safe Hold`, nhả `idempotency claim`, giữ biến khi `redeliver`. |
+| **EC-07** | Ngoại lệ (`Điều kiện gửi & Retry`) | `STALE_DATA_OVER_60S`, `OUTSIDE_LEGAL_HOURS`, `HOLDOUT_GROUP`, `OPT_OUT_LIST` hoặc `SMS_GATEWAY_MAX_RETRY_EXCEEDED` | Chặn/`SUPPRESSED` đúng `blockReason` hoặc đưa vào `TASK-5501` (`OPEN`). |
+| **EC-08** | Nhân viên hỗ trợ (`Help Queue`) | Khách yêu cầu hỗ trợ hoặc review `Safe Hold` | Tạm dừng nhắc tự động, chuyển ngữ cảnh (`requestId`, `customerId`, trạng thái, lý do) với action `RESEND_SMS | CANCEL_RECOVERY | CALL_CUSTOMER_DONE`; không đưa PII vào log chung. |

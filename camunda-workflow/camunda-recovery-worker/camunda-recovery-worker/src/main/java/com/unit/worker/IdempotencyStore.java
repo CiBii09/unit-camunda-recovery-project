@@ -133,14 +133,17 @@ public class IdempotencyStore {
 
     public void release(String idempotencyKey, String claimToken) {
         transactionTemplate.executeWithoutResult(transaction -> {
-            jdbcTemplate.update(
-                    "DELETE FROM worker_idempotency_results WHERE idempotency_key = ?",
-                    idempotencyKey);
-            jdbcTemplate.update(
+            int released = jdbcTemplate.update(
                     "DELETE FROM worker_idempotency "
                             + "WHERE idempotency_key = ? AND status = 'PROCESSING' AND claim_token = ?",
                     idempotencyKey,
                     claimToken);
+
+            if (released == 1) {
+                jdbcTemplate.update(
+                        "DELETE FROM worker_idempotency_results WHERE idempotency_key = ?",
+                        idempotencyKey);
+            }
         });
     }
 

@@ -31,6 +31,7 @@ class SafetyControlsE2ETests {
         SuppressionClient suppressionClient = mock(SuppressionClient.class);
         SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
         SafetyControlClient safetyControlClient = mock(SafetyControlClient.class);
+        WorkerQuotaClient quotaClient = mockQuotaClient();
         AtomicReference<SafetyControlClient.SafetyStatus> status = new AtomicReference<>(
                 new SafetyControlClient.SafetyStatus(false, false, "test-operator", "start"));
         AtomicInteger sentCount = new AtomicInteger();
@@ -40,8 +41,10 @@ class SafetyControlsE2ETests {
         when(store.claim(anyString(), anyString()))
                 .thenReturn(IdempotencyStore.ClaimResult.CLAIMED);
         when(safetyControlClient.getStatus()).thenAnswer(invocation -> status.get());
-        when(suppressionClient.checkBeforeSend(anyString()))
-                .thenReturn(new SuppressionClient.Decision(true, "ALLOW_PASS_TO_NEXT_GATES"));
+        when(suppressionClient.checkBeforeDispatch(
+        anyString(), anyString(), anyString()))
+        .thenReturn(new SuppressionClient.Decision(
+                true, "ALLOW_PASS_TO_NEXT_GATES"));
         when(smsGatewayClient.send(anyString(), anyInt(), anyString()))
                 .thenAnswer(invocation -> {
                     if (status.get().blocksDispatch()) {
@@ -53,7 +56,7 @@ class SafetyControlsE2ETests {
                 });
 
         DispatchSmsWorker worker = new DispatchSmsWorker(
-                store, retryPolicy, suppressionClient, smsGatewayClient, safetyControlClient);
+                store, retryPolicy, suppressionClient, smsGatewayClient, safetyControlClient, quotaClient);
         JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
 
         for (int i = 1; i <= 400; i++) {
@@ -106,15 +109,38 @@ class SafetyControlsE2ETests {
                         + "gateway_calls_while_blocked=0%n");
     }
 
+    private static WorkerQuotaClient mockQuotaClient() {
+        WorkerQuotaClient quotaClient = mock(WorkerQuotaClient.class);
+
+        when(quotaClient.reserve(anyString(), anyString(), anyInt(), anyString(), anyString()))
+                .thenAnswer(invocation -> {
+                    String key = invocation.getArgument(0);
+                    return new WorkerQuotaClient.ReservationResult(
+                            true, "RESERVED", key, Map.of("status", "RESERVED"));
+                });
+
+        when(quotaClient.markInFlight(anyString()))
+                .thenReturn(Map.of("status", "IN_FLIGHT"));
+        when(quotaClient.markConsumed(anyString()))
+                .thenReturn(Map.of("status", "CONSUMED"));
+        when(quotaClient.requireReconciliation(anyString()))
+                .thenReturn(Map.of("status", "RECONCILIATION_REQUIRED"));
+        when(quotaClient.confirmNotSent(anyString()))
+                .thenReturn(Map.of("status", "RELEASED"));
+
+        return quotaClient;
+    }
     private static ActivatedJob job(int index) {
         ActivatedJob job = mock(ActivatedJob.class);
         when(job.getKey()).thenReturn((long) index);
         when(job.getType()).thenReturn("dispatch-sms-task");
         when(job.getRetries()).thenReturn(3);
         when(job.getVariablesAsMap()).thenReturn(Map.of(
-                "requestId", "REQ-" + index,
-                "applicant_key", "APL-" + index,
-                "messageContent", "Mock recovery message"));
+        "requestId", "REQ-" + index,
+        "assignment_ref", "opaque-ref-" + index,
+        "bank", "BANK_A",
+        "application_id", "APP-" + index,
+        "messageContent", "Mock recovery message"));
         return job;
     }
 }

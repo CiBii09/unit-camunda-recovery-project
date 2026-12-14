@@ -194,6 +194,7 @@ def test_cors_allows_react_frontend(client):
 def test_safe_hold_event_creates_metrics_and_help_queue_task(
     client,
     monkeypatch,
+    signed_event_request,
 ):
     class FakeEventProcessor:
         def process_event(self, event):
@@ -205,7 +206,8 @@ def test_safe_hold_event_creates_metrics_and_help_queue_task(
         FakeEventProcessor(),
     )
 
-    response = client.post("/events", json=sample_event())
+    request_data = signed_event_request(sample_event())
+    response = client.post("/events", **request_data)
 
     assert response.status_code == 200
     assert response.json()["status"] == "SAFE_HOLD"

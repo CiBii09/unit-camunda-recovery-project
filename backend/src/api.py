@@ -1,17 +1,25 @@
-﻿import os
+import json
+import os
 from pathlib import Path
 from typing import Literal
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
+from src.bank_webhook_auth import (
+    WebhookAuthenticationError,
+    WebhookConfigurationError,
+    verify_bank_signature,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.application_status import ApplicationStatusProvider
 from src.dashboard_metrics_service import DashboardMetricsService
 from src.event_processor import EventProcessor
+from src.event_inbox_service import EventInboxService
 from src.experiment_service import ExperimentService
 from src.help_queue_service import HelpQueueService
 from src.safety_control_service import SafetyControlService
+from src.worker_quota_api import router as worker_quota_router
 
 
 app = FastAPI(
@@ -19,6 +27,8 @@ app = FastAPI(
     description="API for receiving events and checking experiment eligibility.",
     version="1.2.0",
 )
+
+app.include_router(worker_quota_router)
 
 # CORS: allow the React frontend to call this backend.
 frontend_origins = [
@@ -35,15 +45,25 @@ app.add_middleware(
     allow_origins=frontend_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type", "Authorization"],
+    allow_headers=["Content-Type", "Authorization", "X-Bank-Signature", "X-Bank-Timestamp"],
 )
 
-# Mock provider for local development and testing.
+# Persistent mock provider for local development and testing.
 # This is NOT a real bank integration.
-application_status_provider = ApplicationStatusProvider()
+application_status_db_path = os.getenv(
+    "APPLICATION_STATUS_DB_PATH",
+    str(Path(__file__).resolve().parent.parent / "data" / "application_status.db"),
+)
+
+application_status_provider = ApplicationStatusProvider(
+    db_path=application_status_db_path
+)
+
+event_inbox_service = EventInboxService()
 
 event_processor = EventProcessor(
-    status_provider=application_status_provider
+    status_provider=application_status_provider,
+    inbox_service=event_inbox_service,
 )
 
 # Persistent Sprint 3 services.
@@ -162,25 +182,96 @@ def health_check():
     }
 
 
-@app.post("/events")
-def receive_event(event: dict):
+def _record_event_and_replays(event, result):
     """
-    Receive and process an application event.
-
-    Current application status must be available and fresh.
-    Missing or unavailable status results in SAFE_HOLD.
+    Record metrics and create Help Queue tasks for the event
+    and every event automatically replayed by EventProcessor.
     """
-    result = event_processor.process_event(event=event)
-
-    # Record event processing metrics.
     dashboard_metrics_service.record_event_result(result)
 
-    # SAFE_HOLD events are added to the staff intervention queue.
-    if result.get("status") == "SAFE_HOLD":
+    if (
+        result.get("status") == "SAFE_HOLD"
+        and not result.get("pending_gap", False)
+    ):
         help_queue_service.create_task(event, result)
+
+    replayed_events = result.get("replayed_events", [])
+
+    if isinstance(replayed_events, list):
+        for replayed in replayed_events:
+            if not isinstance(replayed, dict):
+                continue
+
+            replayed_event = replayed.get("event")
+            replayed_result = replayed.get("result")
+
+            if not isinstance(replayed_event, dict):
+                continue
+
+            if not isinstance(replayed_result, dict):
+                continue
+
+            dashboard_metrics_service.record_event_result(
+                replayed_result
+            )
+
+            if (
+                replayed_result.get("status") == "SAFE_HOLD"
+                and not replayed_result.get("pending_gap", False)
+            ):
+                help_queue_service.create_task(
+                    replayed_event,
+                    replayed_result,
+                )
 
     return result
 
+
+@app.post("/events")
+async def receive_event(request: Request):
+    """
+    Authenticate and process an application event.
+
+    HMAC is verified against the exact raw request body before JSON parsing.
+    """
+    raw_body = await request.body()
+
+    timestamp = request.headers.get("X-Bank-Timestamp")
+    signature = request.headers.get("X-Bank-Signature")
+
+    try:
+        verify_bank_signature(
+            raw_body=raw_body,
+            timestamp=timestamp,
+            signature_header=signature,
+        )
+    except WebhookConfigurationError:
+        raise HTTPException(
+            status_code=503,
+            detail="Bank webhook authentication is not configured",
+        )
+    except WebhookAuthenticationError:
+        raise HTTPException(
+            status_code=401,
+            detail="Bank webhook authentication failed",
+        )
+
+    try:
+        event = json.loads(raw_body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid JSON request body",
+        )
+
+    if not isinstance(event, dict):
+        raise HTTPException(
+            status_code=422,
+            detail="Event body must be a JSON object",
+        )
+
+    result = event_processor.process_event(event=event)
+    return _record_event_and_replays(event, result)
 
 @app.get("/api/metrics")
 def get_dashboard_metrics():
@@ -219,11 +310,10 @@ def resolve_help_queue_task(
             event=original_event
         )
 
-        dashboard_metrics_service.record_event_result(
-            retry_result
+        return _record_event_and_replays(
+            original_event,
+            retry_result,
         )
-
-        return retry_result
 
     try:
         result = help_queue_service.resolve_task(

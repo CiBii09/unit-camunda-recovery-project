@@ -1,4 +1,4 @@
-
+﻿
 from fastapi.testclient import TestClient
 
 from src.api import app
@@ -29,8 +29,9 @@ def test_health_endpoint():
     assert response.json()["status"] == "healthy"
 
 
-def test_valid_event_without_status_is_safe_hold():
-    response = client.post("/events", json=valid_event())
+def test_valid_event_without_status_is_safe_hold(signed_event_request):
+    request_data = signed_event_request(valid_event())
+    response = client.post("/events", **request_data)
 
     assert response.status_code == 200
     assert response.json()["status"] == "SAFE_HOLD"
@@ -38,31 +39,102 @@ def test_valid_event_without_status_is_safe_hold():
     assert response.json()["validation"]["valid"] is True
 
 
-def test_event_missing_bank_is_rejected():
+def test_event_missing_bank_is_rejected(signed_event_request):
     event = valid_event()
     del event["bank"]
 
-    response = client.post("/events", json=event)
+    request_data = signed_event_request(event)
+    response = client.post("/events", **request_data)
 
     assert response.status_code == 200
     assert response.json()["status"] == "REJECTED"
     assert response.json()["validation"]["valid"] is False
 
 
-def test_unknown_event_type_is_rejected():
+def test_unknown_event_type_is_rejected(signed_event_request):
     event = valid_event()
     event["event_type"] = "UNKNOWN_EVENT"
 
-    response = client.post("/events", json=event)
+    request_data = signed_event_request(event)
+    response = client.post("/events", **request_data)
 
     assert response.status_code == 200
     assert response.json()["status"] == "REJECTED"
 
 
-def test_non_object_request_returns_422():
-    response = client.post("/events", json=["invalid", "event"])
+def test_non_object_request_returns_422(signed_event_request):
+    request_data = signed_event_request(["invalid", "event"])
+    response = client.post("/events", **request_data)
 
     assert response.status_code == 422
+def test_event_without_signature_returns_401():
+    import time
+
+    response = client.post(
+        "/events",
+        content=b'{"event_id":"NO_SIGNATURE"}',
+        headers={
+            "Content-Type": "application/json",
+            "X-Bank-Timestamp": str(int(time.time())),
+        },
+    )
+    assert response.status_code == 401
+
+
+def test_event_with_invalid_signature_returns_401(signed_event_request):
+    request_data = signed_event_request(valid_event())
+    request_data["headers"]["X-Bank-Signature"] = "sha256=" + ("0" * 64)
+
+    response = client.post("/events", **request_data)
+    assert response.status_code == 401
+
+
+def test_event_with_expired_timestamp_returns_401(signed_event_request):
+    import time
+
+    request_data = signed_event_request(valid_event())
+    request_data["headers"]["X-Bank-Timestamp"] = str(int(time.time()) - 301)
+
+    response = client.post("/events", **request_data)
+    assert response.status_code == 401
+
+
+def test_event_without_webhook_secret_returns_503(
+    signed_event_request, monkeypatch
+):
+    monkeypatch.delenv("BANK_WEBHOOK_SECRET", raising=False)
+
+    request_data = signed_event_request(valid_event())
+    response = client.post("/events", **request_data)
+    assert response.status_code == 503
+
+
+def test_event_with_valid_signature_but_invalid_json_returns_400():
+    import time
+    import hmac
+    import hashlib
+
+    from conftest import TEST_BANK_WEBHOOK_SECRET
+
+    raw_body = b'{"event_id":'
+    timestamp = str(int(time.time()))
+    signed_message = timestamp.encode("ascii") + b"." + raw_body
+    signature = hmac.new(
+        TEST_BANK_WEBHOOK_SECRET.encode("utf-8"),
+        signed_message,
+        hashlib.sha256,
+    ).hexdigest()
+
+    response = client.post(
+        "/events",
+        content=raw_body,
+        headers={
+            "Content-Type": "application/json",
+            "X-Bank-Timestamp": timestamp,
+            "X-Bank-Signature": f"sha256={signature}",
+        },
+    )
+    assert response.status_code == 400
 
 
 from datetime import datetime, timezone
@@ -243,4 +315,3 @@ def test_experiment_assign_rejects_unexpected_fields(
     )
 
     assert response.status_code == 422
-

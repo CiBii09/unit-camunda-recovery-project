@@ -1,3 +1,4 @@
+
 package com.unit.worker;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -12,26 +13,39 @@ public class SuppressionClient {
 
     public SuppressionClient(
             RestClient.Builder restClientBuilder,
-            @Value("${worker.suppression.base-url:http://localhost:8001}") String baseUrl) {
-        this.restClient = restClientBuilder.baseUrl(baseUrl).build();
+            @Value("${worker.suppression.base-url:http://localhost:8080}") String baseUrl) {
+        this.restClient = restClientBuilder
+                .baseUrl(baseUrl)
+                .build();
     }
 
-    public Decision checkBeforeSend(String applicantKey) {
+    public Decision checkBeforeDispatch(
+            String assignmentRef,
+            String bank,
+            String applicationId) {
+
         Decision decision = restClient.post()
-                .uri("/check-before-send")
-                .body(new CheckBeforeSendRequest(applicantKey))
+                .uri("/experiments/dispatch-check")
+                .body(new DispatchCheckRequest(assignmentRef, bank, applicationId))
                 .retrieve()
                 .body(Decision.class);
+
         if (decision == null || decision.reason() == null || decision.reason().isBlank()) {
-            throw new IllegalStateException("Suppression service returned an invalid decision");
+            throw new IllegalStateException(
+                    "Experiment dispatch-check returned an invalid decision");
         }
+
         return decision;
     }
 
-    private record CheckBeforeSendRequest(
-            @JsonProperty("applicant_key") String applicantKey) {
+    private record DispatchCheckRequest(
+            @JsonProperty("assignment_ref") String assignmentRef,
+            @JsonProperty("bank") String bank,
+            @JsonProperty("application_id") String applicationId) {
     }
 
-    public record Decision(boolean allowed, String reason) {
+    public record Decision(
+            @JsonProperty("allowed_for_next_gates") boolean allowedForNextGates,
+            @JsonProperty("reason") String reason) {
     }
 }

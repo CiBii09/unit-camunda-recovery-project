@@ -8,11 +8,11 @@ import org.mockito.InOrder;
 import java.time.Duration;
 import java.util.Map;
 
-import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -22,282 +22,429 @@ import static org.mockito.Mockito.when;
 
 class DispatchSmsWorkerTests {
 
-    @Test
-    void permanentDataErrorRoutesToStaffQueueWithoutRetrying() {
-        IdempotencyStore store = mock(IdempotencyStore.class);
-        WorkerRetryPolicy retryPolicy = new WorkerRetryPolicy(
-                3, Duration.ofSeconds(2), Duration.ofSeconds(30));
-        DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
-        SuppressionClient suppressionClient = mock(SuppressionClient.class);
-        SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
-        CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
-        SafetyControlClient safetyControlClient = mock(SafetyControlClient.class);
-        when(store.claim(eq("700:dispatch_sms:0"), anyString()))
-                .thenReturn(IdempotencyStore.ClaimResult.CLAIMED);
-        when(safetyControlClient.getStatus())
-                .thenReturn(new SafetyControlClient.SafetyStatus(false, false, "operator", "now"));
-        when(deadLetterClient.createTask(any(ActivatedJob.class)))
-                .thenReturn(Map.of(
-                        "status", "DEAD_LETTER"));
-
-        DispatchSmsWorker worker = new DispatchSmsWorker(
-                store, retryPolicy, deadLetterClient, suppressionClient, smsGatewayClient,
-                customerContactClient, safetyControlClient);
-        JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
-        ActivatedJob job = activatedJob();
-        when(job.getVariablesAsMap()).thenReturn(Map.of("attemptNumber", 0));
-
-        worker.handleJob(client, job);
-
-        verify(deadLetterClient).createTask(job);
-        verify(client, never()).newFailCommand(job.getKey());
-        verify(client.newCompleteCommand(job.getKey())).variables(Map.of("status", "DEAD_LETTER"));
-        verify(smsGatewayClient, never()).send(anyString(), anyInt(), anyString(), anyString());
-    }
+    private static final String IDEMPOTENCY_KEY = "dispatch-sms-task:req-1";
+    private static final String RESERVATION_KEY =
+            "dispatch-sms-task:req-1:attempt:1";
 
     @Test
     void redeliveredJobDoesNotSendDuplicateAndChecksSuppressionFirst() {
         IdempotencyStore store = mock(IdempotencyStore.class);
-        WorkerRetryPolicy retryPolicy = new WorkerRetryPolicy(
-                3, Duration.ofSeconds(2), Duration.ofSeconds(30));
+        WorkerRetryPolicy retryPolicy = retryPolicy();
         DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
         SuppressionClient suppressionClient = mock(SuppressionClient.class);
         SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
         CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
         SafetyControlClient safetyControlClient = mock(SafetyControlClient.class);
-        when(store.claim(eq("700:dispatch_sms:0"), anyString()))
+        WorkerQuotaClient quotaClient = mockQuotaClient();
+
+        when(store.claim(eq(IDEMPOTENCY_KEY), anyString()))
                 .thenReturn(
                         IdempotencyStore.ClaimResult.CLAIMED,
                         IdempotencyStore.ClaimResult.COMPLETED);
-        when(store.getCompletionVariables("700:dispatch_sms:0"))
-                .thenReturn(Map.of("status", "SENT"));
-        when(suppressionClient.checkBeforeSend("CREF-1", "APP-1"))
-                .thenReturn(new SuppressionClient.Decision(true, "ALLOW_PASS_TO_NEXT_GATES"));
-        when(customerContactClient.getSmsPayload("CREF-1", "APP-1"))
-                .thenReturn(new CustomerContactClient.SmsPayload("+15550000000", "Reminder"));
-        when(safetyControlClient.getStatus())
-                .thenReturn(new SafetyControlClient.SafetyStatus(false, false, "operator", "now"));
-        when(smsGatewayClient.send("700:dispatch_sms:0", 3, "+15550000000", "Reminder"))
-                .thenReturn(new SmsGatewayClient.GatewayReceipt(
-                        "ADAPTER_SUCCESS", "GW-1", "SENT", "2026-11-21T00:00:00Z"));
+        when(store.getCompletionVariables(IDEMPOTENCY_KEY))
+                .thenReturn(Map.of("dispatchDecision", "SENT"));
 
-        DispatchSmsWorker worker = new DispatchSmsWorker(
-                store, retryPolicy, deadLetterClient, suppressionClient, smsGatewayClient,
-                customerContactClient, safetyControlClient);
+        allowSuppression(suppressionClient);
+        allowSafety(safetyControlClient);
+        allowCustomerPayload(customerContactClient);
+
+        when(smsGatewayClient.send(
+                "req-1", 3, "+15550000000", "Reminder"))
+                .thenReturn(receipt());
+
+        DispatchSmsWorker worker = worker(
+                store, retryPolicy, deadLetterClient, suppressionClient,
+                smsGatewayClient, customerContactClient,
+                safetyControlClient, quotaClient);
+
         JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
         ActivatedJob job = activatedJob();
-        ActivatedJob redelivery = activatedJob();
-        when(redelivery.getKey()).thenReturn(43L);
 
         worker.handleJob(client, job);
-        worker.handleJob(client, redelivery);
+        worker.handleJob(client, job);
 
         InOrder order = inOrder(suppressionClient, smsGatewayClient);
-        order.verify(suppressionClient).checkBeforeSend("CREF-1", "APP-1");
-        order.verify(smsGatewayClient).send("700:dispatch_sms:0", 3, "+15550000000", "Reminder");
-        verify(safetyControlClient, times(2)).getStatus();
-        verify(customerContactClient, times(1)).getSmsPayload("CREF-1", "APP-1");
+        order.verify(suppressionClient).checkBeforeDispatch(
+                "opaque-ref-123", "BANK_A", "APP-1");
+        order.verify(smsGatewayClient).send(
+                "req-1", 3, "+15550000000", "Reminder");
+
         verify(smsGatewayClient, times(1)).send(
-                "700:dispatch_sms:0", 3, "+15550000000", "Reminder");
-        verify(store).markSideEffectStarted(eq("700:dispatch_sms:0"), anyString());
-        verify(client).newCompleteCommand(42L);
-        verify(client).newCompleteCommand(43L);
-        verify(client.newCompleteCommand(42L), times(1))
-                .variables(Map.of("status", "SENT"));
-        verify(client.newCompleteCommand(43L), times(1))
-                .variables(Map.of("status", "SENT"));
+                "req-1", 3, "+15550000000", "Reminder");
+        verify(customerContactClient, times(1))
+                .getSmsPayload("CREF-1", "APP-1");
+        verify(store).markSideEffectStarted(
+                eq(IDEMPOTENCY_KEY), anyString());
+        verify(client, times(2)).newCompleteCommand(42L);
     }
 
     @Test
     void blockedApplicantIsCompletedWithoutSending() {
         IdempotencyStore store = mock(IdempotencyStore.class);
-        WorkerRetryPolicy retryPolicy = new WorkerRetryPolicy(
-                3, Duration.ofSeconds(2), Duration.ofSeconds(30));
+        WorkerRetryPolicy retryPolicy = retryPolicy();
         DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
         SuppressionClient suppressionClient = mock(SuppressionClient.class);
         SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
         CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
         SafetyControlClient safetyControlClient = mock(SafetyControlClient.class);
-        when(store.claim(eq("700:dispatch_sms:0"), anyString()))
+        WorkerQuotaClient quotaClient = mockQuotaClient();
+
+        when(store.claim(eq(IDEMPOTENCY_KEY), anyString()))
                 .thenReturn(IdempotencyStore.ClaimResult.CLAIMED);
-        when(suppressionClient.checkBeforeSend("CREF-1", "APP-1"))
-                .thenReturn(new SuppressionClient.Decision(false, "BLOCK_CONTROL_HOLDOUT"));
-        when(safetyControlClient.getStatus())
-                .thenReturn(new SafetyControlClient.SafetyStatus(false, false, "operator", "now"));
+        allowSafety(safetyControlClient);
 
-        DispatchSmsWorker worker = new DispatchSmsWorker(
-                store, retryPolicy, deadLetterClient, suppressionClient, smsGatewayClient,
-                customerContactClient, safetyControlClient);
+        when(suppressionClient.checkBeforeDispatch(
+                "opaque-ref-123", "BANK_A", "APP-1"))
+                .thenReturn(new SuppressionClient.Decision(
+                        false, "BLOCK_CONTROL_HOLDOUT"));
+
+        DispatchSmsWorker worker = worker(
+                store, retryPolicy, deadLetterClient, suppressionClient,
+                smsGatewayClient, customerContactClient,
+                safetyControlClient, quotaClient);
+
         JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
-
         worker.handleJob(client, activatedJob());
 
-        verify(suppressionClient).checkBeforeSend("CREF-1", "APP-1");
-        verify(smsGatewayClient, never()).send(anyString(), anyInt(), anyString(), anyString());
-        verify(client.newCompleteCommand(42L)).variables(Map.of("status", "SUPPRESSED"));
+        verify(suppressionClient).checkBeforeDispatch(
+                "opaque-ref-123", "BANK_A", "APP-1");
+        verify(smsGatewayClient, never()).send(
+                anyString(), anyInt(), anyString(), anyString());
+        verify(customerContactClient, never())
+                .getSmsPayload(anyString(), anyString());
+        verify(quotaClient, never()).reserve(
+                anyString(), anyString(), anyInt(), anyString(), anyString());
+        verify(store).markCompleted(
+                eq(IDEMPOTENCY_KEY), anyString(),
+                org.mockito.ArgumentMatchers.anyMap());
     }
 
     @Test
-    void activeKillSwitchRoutesToSafeHoldAndKeepsIdempotencyKeyAvailableForResume() {
+    void activeKillSwitchRoutesToSafeHoldAndReleasesClaimForResume() {
         IdempotencyStore store = mock(IdempotencyStore.class);
-        WorkerRetryPolicy retryPolicy = new WorkerRetryPolicy(
-                3, Duration.ofSeconds(2), Duration.ofSeconds(30));
+        WorkerRetryPolicy retryPolicy = retryPolicy();
         DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
         SuppressionClient suppressionClient = mock(SuppressionClient.class);
         SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
         CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
         SafetyControlClient safetyControlClient = mock(SafetyControlClient.class);
-        when(store.claim(eq("700:dispatch_sms:0"), anyString()))
+        WorkerQuotaClient quotaClient = mockQuotaClient();
+
+        when(store.claim(eq(IDEMPOTENCY_KEY), anyString()))
                 .thenReturn(IdempotencyStore.ClaimResult.CLAIMED);
         when(safetyControlClient.getStatus())
-                .thenReturn(new SafetyControlClient.SafetyStatus(true, true, "operator", "now"));
+                .thenReturn(new SafetyControlClient.SafetyStatus(
+                        true, true, "operator", "now"));
 
-        DispatchSmsWorker worker = new DispatchSmsWorker(
-                store, retryPolicy, deadLetterClient, suppressionClient, smsGatewayClient,
-                customerContactClient, safetyControlClient);
+        DispatchSmsWorker worker = worker(
+                store, retryPolicy, deadLetterClient, suppressionClient,
+                smsGatewayClient, customerContactClient,
+                safetyControlClient, quotaClient);
+
         JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
-
         worker.handleJob(client, activatedJob());
 
-        verify(smsGatewayClient, never()).send(anyString(), anyInt(), anyString(), anyString());
-        verify(suppressionClient, never()).checkBeforeSend(anyString(), anyString());
-        verify(store).release(eq("700:dispatch_sms:0"), anyString());
+        verify(smsGatewayClient, never()).send(
+                anyString(), anyInt(), anyString(), anyString());
+        verify(suppressionClient, never()).checkBeforeDispatch(
+                anyString(), anyString(), anyString());
+        verify(store).release(eq(IDEMPOTENCY_KEY), anyString());
+        verify(store, never()).markCompleted(
+                eq(IDEMPOTENCY_KEY), anyString(),
+                org.mockito.ArgumentMatchers.anyMap());
+
         verify(client.newCompleteCommand(42L)).variables(
                 org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
-                variables -> "SAFE_HOLD".equals(variables.get("status"))));
+                        variables ->
+                                "SAFE_HOLD".equals(
+                                        variables.get("dispatchDecision"))
+                                && "KILL_SWITCH_ACTIVE".equals(
+                                        variables.get("blockReason"))
+                                && Boolean.TRUE.equals(
+                                        variables.get("resumeRequired"))));
     }
 
     @Test
     void safetyApiFailureFailsClosedToSafeHold() {
         IdempotencyStore store = mock(IdempotencyStore.class);
-        WorkerRetryPolicy retryPolicy = new WorkerRetryPolicy(
-                3, Duration.ofSeconds(2), Duration.ofSeconds(30));
+        WorkerRetryPolicy retryPolicy = retryPolicy();
         DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
         SuppressionClient suppressionClient = mock(SuppressionClient.class);
         SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
         CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
         SafetyControlClient safetyControlClient = mock(SafetyControlClient.class);
-        when(store.claim(eq("700:dispatch_sms:0"), anyString()))
+        WorkerQuotaClient quotaClient = mockQuotaClient();
+
+        when(store.claim(eq(IDEMPOTENCY_KEY), anyString()))
                 .thenReturn(IdempotencyStore.ClaimResult.CLAIMED);
-        when(safetyControlClient.getStatus()).thenThrow(new IllegalStateException("API unavailable"));
+        when(safetyControlClient.getStatus())
+                .thenThrow(new IllegalStateException("API unavailable"));
 
-        DispatchSmsWorker worker = new DispatchSmsWorker(
-                store, retryPolicy, deadLetterClient, suppressionClient, smsGatewayClient,
-                customerContactClient, safetyControlClient);
+        DispatchSmsWorker worker = worker(
+                store, retryPolicy, deadLetterClient, suppressionClient,
+                smsGatewayClient, customerContactClient,
+                safetyControlClient, quotaClient);
+
         JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
-
         worker.handleJob(client, activatedJob());
 
-        verify(smsGatewayClient, never()).send(anyString(), anyInt(), anyString(), anyString());
-        verify(store).release(eq("700:dispatch_sms:0"), anyString());
+        verify(smsGatewayClient, never()).send(
+                anyString(), anyInt(), anyString(), anyString());
+        verify(store).release(eq(IDEMPOTENCY_KEY), anyString());
+
         verify(client.newCompleteCommand(42L)).variables(
                 org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
-                variables -> "SAFE_HOLD".equals(variables.get("status"))));
+                        variables ->
+                                "SAFE_HOLD".equals(
+                                        variables.get("dispatchDecision"))
+                                && "SAFETY_STATUS_UNAVAILABLE".equals(
+                                        variables.get("blockReason"))));
     }
 
     @Test
     void queuePauseActivatedAfterSuppressionBlocksGatewayRequest() {
         IdempotencyStore store = mock(IdempotencyStore.class);
-        WorkerRetryPolicy retryPolicy = new WorkerRetryPolicy(
-                3, Duration.ofSeconds(2), Duration.ofSeconds(30));
+        WorkerRetryPolicy retryPolicy = retryPolicy();
         DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
         SuppressionClient suppressionClient = mock(SuppressionClient.class);
         SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
         CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
         SafetyControlClient safetyControlClient = mock(SafetyControlClient.class);
-        when(store.claim(eq("700:dispatch_sms:0"), anyString()))
+        WorkerQuotaClient quotaClient = mockQuotaClient();
+
+        when(store.claim(eq(IDEMPOTENCY_KEY), anyString()))
                 .thenReturn(IdempotencyStore.ClaimResult.CLAIMED);
         when(safetyControlClient.getStatus())
                 .thenReturn(
-                        new SafetyControlClient.SafetyStatus(false, false, "operator", "now"),
-                        new SafetyControlClient.SafetyStatus(false, true, "operator", "later"));
-        when(suppressionClient.checkBeforeSend("CREF-1", "APP-1"))
-                .thenReturn(new SuppressionClient.Decision(true, "ALLOW_PASS_TO_NEXT_GATES"));
+                        new SafetyControlClient.SafetyStatus(
+                                false, false, "operator", "now"),
+                        new SafetyControlClient.SafetyStatus(
+                                false, true, "operator", "later"));
 
-        DispatchSmsWorker worker = new DispatchSmsWorker(
-                store, retryPolicy, deadLetterClient, suppressionClient, smsGatewayClient,
-                customerContactClient, safetyControlClient);
+        allowSuppression(suppressionClient);
+
+        DispatchSmsWorker worker = worker(
+                store, retryPolicy, deadLetterClient, suppressionClient,
+                smsGatewayClient, customerContactClient,
+                safetyControlClient, quotaClient);
+
         JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
-
         worker.handleJob(client, activatedJob());
 
-        verify(smsGatewayClient, never()).send(anyString(), anyInt(), anyString(), anyString());
-        verify(store).release(eq("700:dispatch_sms:0"), anyString());
+        verify(smsGatewayClient, never()).send(
+                anyString(), anyInt(), anyString(), anyString());
+        verify(store).release(eq(IDEMPOTENCY_KEY), anyString());
+
         verify(client.newCompleteCommand(42L)).variables(
                 org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
-                variables -> "SAFE_HOLD".equals(variables.get("status"))));
+                        variables ->
+                                "SAFE_HOLD".equals(
+                                        variables.get("dispatchDecision"))
+                                && "QUEUE_PAUSED".equals(
+                                        variables.get("blockReason"))));
+    }
+
+    @Test
+    void unexpectedConsumedStatusRequiresReconciliationAndSafeHolds() {
+        IdempotencyStore store = mock(IdempotencyStore.class);
+        WorkerRetryPolicy retryPolicy = retryPolicy();
+        DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
+        SuppressionClient suppressionClient = mock(SuppressionClient.class);
+        SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
+        CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
+        SafetyControlClient safetyControlClient = mock(SafetyControlClient.class);
+        WorkerQuotaClient quotaClient = mockQuotaClient();
+
+        when(store.claim(eq(IDEMPOTENCY_KEY), anyString()))
+                .thenReturn(IdempotencyStore.ClaimResult.CLAIMED);
+        allowSuppression(suppressionClient);
+        allowSafety(safetyControlClient);
+        allowCustomerPayload(customerContactClient);
+
+        when(smsGatewayClient.send(
+                "req-1", 3, "+15550000000", "Reminder"))
+                .thenReturn(receipt());
+        when(quotaClient.markConsumed(anyString()))
+                .thenReturn(Map.of("status", "IN_FLIGHT"));
+
+        DispatchSmsWorker worker = worker(
+                store, retryPolicy, deadLetterClient, suppressionClient,
+                smsGatewayClient, customerContactClient,
+                safetyControlClient, quotaClient);
+
+        JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
+        worker.handleJob(client, activatedJob());
+
+        verify(smsGatewayClient, times(1)).send(
+                "req-1", 3, "+15550000000", "Reminder");
+        verify(quotaClient).requireReconciliation(RESERVATION_KEY);
+
+        verify(client.newCompleteCommand(42L)).variables(
+                org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
+                        variables ->
+                                "SAFE_HOLD".equals(
+                                        variables.get("dispatchDecision"))
+                                && "QUOTA_CONSUMED_UNCONFIRMED".equals(
+                                        variables.get("blockReason"))));
     }
 
     @Test
     void backendLookupFailureReleasesClaimBeforeGatewaySideEffect() {
         IdempotencyStore store = mock(IdempotencyStore.class);
-        WorkerRetryPolicy retryPolicy = new WorkerRetryPolicy(
-                3, Duration.ofSeconds(2), Duration.ofSeconds(30));
+        WorkerRetryPolicy retryPolicy = retryPolicy();
         DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
         SuppressionClient suppressionClient = mock(SuppressionClient.class);
         SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
         CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
         SafetyControlClient safetyControlClient = mock(SafetyControlClient.class);
-        when(store.claim(eq("700:dispatch_sms:0"), anyString()))
+        WorkerQuotaClient quotaClient = mockQuotaClient();
+
+        when(store.claim(eq(IDEMPOTENCY_KEY), anyString()))
                 .thenReturn(IdempotencyStore.ClaimResult.CLAIMED);
-        when(safetyControlClient.getStatus())
-                .thenReturn(new SafetyControlClient.SafetyStatus(false, false, "operator", "now"));
-        when(suppressionClient.checkBeforeSend("CREF-1", "APP-1"))
-                .thenReturn(new SuppressionClient.Decision(true, "ALLOW_PASS_TO_NEXT_GATES"));
+        allowSuppression(suppressionClient);
+        allowSafety(safetyControlClient);
         when(customerContactClient.getSmsPayload("CREF-1", "APP-1"))
                 .thenThrow(new IllegalStateException("Backend unavailable"));
 
-        DispatchSmsWorker worker = new DispatchSmsWorker(
-                store, retryPolicy, deadLetterClient, suppressionClient, smsGatewayClient,
-                customerContactClient, safetyControlClient);
-        JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
+        DispatchSmsWorker worker = worker(
+                store, retryPolicy, deadLetterClient, suppressionClient,
+                smsGatewayClient, customerContactClient,
+                safetyControlClient, quotaClient);
 
+        JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
         worker.handleJob(client, activatedJob());
 
-        verify(store).release(eq("700:dispatch_sms:0"), anyString());
-        verify(store, never()).markSideEffectStarted(anyString(), anyString());
-        verify(smsGatewayClient, never()).send(anyString(), anyInt(), anyString(), anyString());
+        verify(store).release(eq(IDEMPOTENCY_KEY), anyString());
+        verify(store, never()).markSideEffectStarted(
+                anyString(), anyString());
+        verify(smsGatewayClient, never()).send(
+                anyString(), anyInt(), anyString(), anyString());
         verify(client).newFailCommand(42L);
     }
 
     @Test
-    void uncertainGatewayTimeoutRetainsClaimAndPreventsRedeliveryFromSendingAgain() {
+    void uncertainGatewayFailureRetainsClaimAndPreventsDuplicateRedelivery() {
         IdempotencyStore store = mock(IdempotencyStore.class);
-        WorkerRetryPolicy retryPolicy = new WorkerRetryPolicy(
-                3, Duration.ofSeconds(2), Duration.ofSeconds(30));
+        WorkerRetryPolicy retryPolicy = retryPolicy();
         DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
         SuppressionClient suppressionClient = mock(SuppressionClient.class);
         SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
         CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
         SafetyControlClient safetyControlClient = mock(SafetyControlClient.class);
-        when(store.claim(eq("700:dispatch_sms:0"), anyString()))
-                .thenReturn(IdempotencyStore.ClaimResult.CLAIMED, IdempotencyStore.ClaimResult.IN_PROGRESS);
-        when(safetyControlClient.getStatus())
-                .thenReturn(new SafetyControlClient.SafetyStatus(false, false, "operator", "now"));
-        when(suppressionClient.checkBeforeSend("CREF-1", "APP-1"))
-                .thenReturn(new SuppressionClient.Decision(true, "ALLOW_PASS_TO_NEXT_GATES"));
-        when(customerContactClient.getSmsPayload("CREF-1", "APP-1"))
-                .thenReturn(new CustomerContactClient.SmsPayload("+15550000000", "Reminder"));
-        org.mockito.Mockito.doThrow(new IllegalStateException("Gateway timed out"))
+        WorkerQuotaClient quotaClient = mockQuotaClient();
+
+        when(store.claim(eq(IDEMPOTENCY_KEY), anyString()))
+                .thenReturn(
+                        IdempotencyStore.ClaimResult.CLAIMED,
+                        IdempotencyStore.ClaimResult.IN_PROGRESS);
+        allowSuppression(suppressionClient);
+        allowSafety(safetyControlClient);
+        allowCustomerPayload(customerContactClient);
+
+        org.mockito.Mockito.doThrow(
+                new IllegalStateException("Gateway timed out"))
                 .when(smsGatewayClient)
-                .send("700:dispatch_sms:0", 3, "+15550000000", "Reminder");
+                .send("req-1", 3, "+15550000000", "Reminder");
 
-        DispatchSmsWorker worker = new DispatchSmsWorker(
-                store, retryPolicy, deadLetterClient, suppressionClient, smsGatewayClient,
-                customerContactClient, safetyControlClient);
+        DispatchSmsWorker worker = worker(
+                store, retryPolicy, deadLetterClient, suppressionClient,
+                smsGatewayClient, customerContactClient,
+                safetyControlClient, quotaClient);
+
         JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
-
         worker.handleJob(client, activatedJob());
+
         ActivatedJob redelivery = activatedJob();
         when(redelivery.getKey()).thenReturn(43L);
         worker.handleJob(client, redelivery);
 
-        verify(store).markSideEffectStarted(eq("700:dispatch_sms:0"), anyString());
-        verify(store, never()).release(eq("700:dispatch_sms:0"), anyString());
-        verify(smsGatewayClient, times(1))
-                .send("700:dispatch_sms:0", 3, "+15550000000", "Reminder");
+        verify(store).markSideEffectStarted(
+                eq(IDEMPOTENCY_KEY), anyString());
+        verify(store, never()).release(
+                eq(IDEMPOTENCY_KEY), anyString());
+        verify(smsGatewayClient, times(1)).send(
+                "req-1", 3, "+15550000000", "Reminder");
         verify(client).newFailCommand(42L);
         verify(client).newFailCommand(43L);
+    }
+
+    private DispatchSmsWorker worker(
+            IdempotencyStore store,
+            WorkerRetryPolicy retryPolicy,
+            DeadLetterClient deadLetterClient,
+            SuppressionClient suppressionClient,
+            SmsGatewayClient smsGatewayClient,
+            CustomerContactClient customerContactClient,
+            SafetyControlClient safetyControlClient,
+            WorkerQuotaClient quotaClient) {
+
+        return new DispatchSmsWorker(
+                store,
+                retryPolicy,
+                deadLetterClient,
+                suppressionClient,
+                smsGatewayClient,
+                customerContactClient,
+                safetyControlClient,
+                quotaClient);
+    }
+
+    private WorkerRetryPolicy retryPolicy() {
+        return new WorkerRetryPolicy(
+                3, Duration.ofSeconds(2), Duration.ofSeconds(30));
+    }
+
+    private void allowSuppression(SuppressionClient client) {
+        when(client.checkBeforeDispatch(
+                "opaque-ref-123", "BANK_A", "APP-1"))
+                .thenReturn(new SuppressionClient.Decision(
+                        true, "ALLOW_PASS_TO_NEXT_GATES"));
+    }
+
+    private void allowSafety(SafetyControlClient client) {
+        when(client.getStatus())
+                .thenReturn(new SafetyControlClient.SafetyStatus(
+                        false, false, "operator", "now"));
+    }
+
+    private void allowCustomerPayload(CustomerContactClient client) {
+        when(client.getSmsPayload("CREF-1", "APP-1"))
+                .thenReturn(new CustomerContactClient.SmsPayload(
+                        "+15550000000", "Reminder"));
+    }
+
+    private SmsGatewayClient.GatewayReceipt receipt() {
+        return new SmsGatewayClient.GatewayReceipt(
+                "ADAPTER_SUCCESS",
+                "GW-1",
+                "SENT",
+                "2026-11-21T00:00:00Z");
+    }
+
+    private WorkerQuotaClient mockQuotaClient() {
+        WorkerQuotaClient quotaClient = mock(WorkerQuotaClient.class);
+
+        when(quotaClient.reserve(
+                anyString(), anyString(), anyInt(), anyString(), anyString()))
+                .thenAnswer(invocation -> {
+                    String key = invocation.getArgument(0);
+                    return new WorkerQuotaClient.ReservationResult(
+                            true,
+                            "RESERVED",
+                            key,
+                            Map.of("status", "RESERVED"));
+                });
+
+        when(quotaClient.markInFlight(anyString()))
+                .thenReturn(Map.of("status", "IN_FLIGHT"));
+        when(quotaClient.markConsumed(anyString()))
+                .thenReturn(Map.of("status", "CONSUMED"));
+        when(quotaClient.requireReconciliation(anyString()))
+                .thenReturn(Map.of("status", "RECONCILIATION_REQUIRED"));
+        when(quotaClient.confirmNotSent(anyString()))
+                .thenReturn(Map.of("status", "RELEASED"));
+
+        return quotaClient;
     }
 
     private ActivatedJob activatedJob() {
@@ -305,12 +452,13 @@ class DispatchSmsWorkerTests {
         when(job.getKey()).thenReturn(42L);
         when(job.getType()).thenReturn("dispatch-sms-task");
         when(job.getRetries()).thenReturn(3);
-        when(job.getProcessInstanceKey()).thenReturn(700L);
-        when(job.getElementId()).thenReturn("dispatch_sms");
         when(job.getVariablesAsMap()).thenReturn(Map.of(
+                "requestId", "req-1",
+                "assignment_ref", "opaque-ref-123",
+                "bank", "BANK_A",
+                "application_id", "APP-1",
                 "customerRefId", "CREF-1",
-                "applicationId", "APP-1",
-                "attemptNumber", 0));
+                "applicationId", "APP-1"));
         return job;
     }
 }

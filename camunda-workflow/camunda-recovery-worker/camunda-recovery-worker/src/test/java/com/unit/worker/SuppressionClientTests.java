@@ -16,23 +16,40 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 class SuppressionClientTests {
 
     @Test
-    void sendsOpaqueReferencesAndReturnsSuppressionDecision() {
+    void sendsOpaqueAssignmentReferenceAndReturnsDispatchDecision() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        SuppressionClient client = new SuppressionClient(builder, "http://localhost:8001");
 
-        server.expect(requestTo("http://localhost:8001/check-before-send"))
+        SuppressionClient client =
+                new SuppressionClient(builder, "http://localhost:8000");
+
+        server.expect(requestTo(
+                        "http://localhost:8000/experiments/dispatch-check"))
                 .andExpect(method(POST))
-                .andExpect(content().json(
-                        "{\"customerRefId\":\"CREF-1\",\"applicationId\":\"APP-1\"}"))
+                .andExpect(content().json("""
+                        {
+                          "assignment_ref": "opaque-ref-123",
+                          "bank": "BANK_A",
+                          "application_id": "APP-1"
+                        }
+                        """))
                 .andRespond(withSuccess(
-                        "{\"allowed\":false,\"reason\":\"BLOCK_CONTROL_HOLDOUT\"}",
+                        """
+                        {
+                          "allowed_for_next_gates": false,
+                          "reason": "BLOCK_CONTROL_HOLDOUT"
+                        }
+                        """,
                         APPLICATION_JSON));
 
-        SuppressionClient.Decision decision = client.checkBeforeSend("CREF-1", "APP-1");
+        SuppressionClient.Decision decision = client.checkBeforeDispatch(
+                "opaque-ref-123",
+                "BANK_A",
+                "APP-1");
 
-        assertFalse(decision.allowed());
+        assertFalse(decision.allowedForNextGates());
         assertEquals("BLOCK_CONTROL_HOLDOUT", decision.reason());
+
         server.verify();
     }
 }

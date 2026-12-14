@@ -151,3 +151,51 @@ def test_safe_hold_event_can_be_reprocessed_after_status_refresh():
     assert second_result["status"] == "ACCEPTED"
     assert second_result["safe_hold"] is False
     assert processor.total_processed() == 1
+
+def test_gap_event_is_automatically_replayed_after_missing_sequence_arrives():
+    processor = EventProcessor()
+    now = datetime(2026, 11, 12, 10, 0, 0, tzinfo=timezone.utc)
+    status_time = (now - timedelta(seconds=30)).isoformat()
+
+    # Sequence 1: accepted
+    first_result = processor.process_event(
+        sample_event("EVENT-001", 1),
+        status_time=status_time,
+        now=now,
+    )
+
+    # Sequence 3: stored as pending because sequence 2 is missing
+    third_result = processor.process_event(
+        sample_event("EVENT-003", 3),
+        status_time=status_time,
+        now=now,
+    )
+
+    # Sequence 2 fills the gap and triggers automatic replay of sequence 3
+    second_result = processor.process_event(
+        sample_event("EVENT-002", 2),
+        status_time=status_time,
+        now=now,
+    )
+
+    # Sending sequence 3 again must now be a duplicate
+    retry_third_result = processor.process_event(
+        sample_event("EVENT-003", 3),
+        status_time=status_time,
+        now=now,
+    )
+
+    assert first_result["status"] == "ACCEPTED"
+
+    assert third_result["status"] == "SAFE_HOLD"
+    assert third_result["pending_gap"] is True
+
+    assert second_result["status"] == "ACCEPTED"
+
+    replayed = second_result["replayed_events"]
+    assert len(replayed) == 1
+    assert replayed[0]["event"]["event_id"] == "EVENT-003"
+    assert replayed[0]["result"]["status"] == "ACCEPTED"
+
+    assert retry_third_result["status"] == "DUPLICATE"
+    assert processor.total_processed() == 3

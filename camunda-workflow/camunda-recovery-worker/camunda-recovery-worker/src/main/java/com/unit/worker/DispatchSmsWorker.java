@@ -18,17 +18,21 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
     private final SmsGatewayClient smsGatewayClient;
     private final SafetyControlClient safetyControlClient;
     private final WorkerQuotaClient quotaClient;
+    private final CustomerContactClient customerContactClient;
 
     public DispatchSmsWorker(
             IdempotencyStore idempotencyStore,
             WorkerRetryPolicy retryPolicy,
+            DeadLetterClient deadLetterClient,
             SuppressionClient suppressionClient,
             SmsGatewayClient smsGatewayClient,
+            CustomerContactClient customerContactClient,
             SafetyControlClient safetyControlClient,
             WorkerQuotaClient quotaClient) {
-        super(idempotencyStore, retryPolicy);
+        super(idempotencyStore, retryPolicy, deadLetterClient);
         this.suppressionClient = suppressionClient;
         this.smsGatewayClient = smsGatewayClient;
+        this.customerContactClient = customerContactClient;
         this.safetyControlClient = safetyControlClient;
         this.quotaClient = quotaClient;
     }
@@ -58,7 +62,8 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
     protected WorkerResult executeBusinessLogic(
             JobClient client,
             ActivatedJob job,
-            String idempotencyKey) {
+            String idempotencyKey,
+            String claimToken) throws Exception {
 
         Map<String, Object> variables = job.getVariablesAsMap();
 
@@ -80,7 +85,7 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
             decision = suppressionClient.checkBeforeDispatch(
                     assignmentRef, bank, applicationId);
         } catch (Exception e) {
-            log.error("Không thể kiểm tra suppression; không gửi SMS", e);
+            log.error("Kh├┤ng thß╗â kiß╗âm tra suppression; kh├┤ng gß╗¡i SMS", e);
             return safeHoldReason(
                     "SUPPRESSION_CHECK_UNAVAILABLE", safetyStatus, idempotencyKey);
         }
@@ -92,7 +97,7 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
 
         if (!decision.allowedForNextGates()) {
             log.info(
-                    "Không gửi SMS do dispatch gate từ chối "
+                    "Kh├┤ng gß╗¡i SMS do dispatch gate tß╗½ chß╗æi "
                             + "[IdempotencyKey: {}, Reason: {}]",
                     idempotencyKey, decision.reason());
 
@@ -105,6 +110,16 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
         if (safetyStatus == null || safetyStatus.blocksDispatch()) {
             return safeHold(
                     safetyStatus, "SAFETY_CONTROL_BLOCKED", idempotencyKey);
+        }
+
+        CustomerContactClient.SmsPayload smsPayload;
+        try {
+            smsPayload = customerContactClient.getSmsPayload(
+                    requiredString(variables, "customerRefId"),
+                    requiredString(variables, "applicationId"));
+        } catch (Exception e) {
+            throw new SafeToRetryException(
+                    "Could not retrieve SMS delivery data from backend", e);
         }
 
         int attempt = 4 - job.getRetries();
@@ -124,7 +139,7 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
             reservation = quotaClient.reserve(
                     reservationKey, requestId, attempt, bank, applicationId);
         } catch (RuntimeException e) {
-            log.error("Không thể reserve global SMS quota; không gửi SMS", e);
+            log.error("Kh├┤ng thß╗â reserve global SMS quota; kh├┤ng gß╗¡i SMS", e);
             return safeHoldReason(
                     "QUOTA_RESERVATION_UNAVAILABLE", safetyStatus, idempotencyKey);
         }
@@ -145,7 +160,7 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
             inFlight = quotaClient.markInFlight(reservationKey);
         } catch (RuntimeException e) {
             log.error(
-                    "Không xác nhận được IN_FLIGHT; tuyệt đối không gửi SMS "
+                    "Kh├┤ng x├íc nhß║¡n ─æ╞░ß╗úc IN_FLIGHT; tuyß╗çt ─æß╗æi kh├┤ng gß╗¡i SMS "
                             + "[ReservationKey: {}]",
                     reservationKey, e);
             return safeHoldReason(
@@ -164,34 +179,42 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
                     safetyStatus, "SAFETY_CONTROL_BLOCKED", idempotencyKey);
         }
 
-        Object messageContent = variables.get("messageContent");
-        String message = messageContent instanceof String
-                ? (String) messageContent : "";
+        markSideEffectStarted(idempotencyKey, claimToken);
 
         SmsGatewayClient.GatewayReceipt receipt;
         try {
             receipt = smsGatewayClient.send(
-                    requestId, job.getRetries(), message);
-        } catch (Exception e) {
+                    requestId,
+                    job.getRetries(),
+                    smsPayload.phoneNumber(),
+                    smsPayload.messageContent());
+        } catch (SmsGatewayClient.GatewayException e) {
+            if (e.safeToRetry()) {
+                confirmNotSentBestEffort(reservationKey);
+                throw new SafeToRetryException(
+                        "SMS gateway connection failed before sending", e);
+            }
+
             log.error(
-                    "Gateway có kết quả không xác định; yêu cầu đối soát "
+                    "Gateway c├│ kß║┐t quß║ú kh├┤ng x├íc ─æß╗ïnh; y├¬u cß║ºu ─æß╗æi so├ít "
                             + "[RequestId: {}, ReservationKey: {}]",
                     requestId, reservationKey, e);
 
             requireReconciliationBestEffort(reservationKey);
 
-            return safeHoldReason(
-                    "GATEWAY_RESULT_REQUIRES_RECONCILIATION",
-                    safetyStatus,
-                    idempotencyKey);
+            throw new UncertainSideEffectException(
+                    "SMS gateway outcome requires reconciliation", e);
+        } catch (Exception e) {
+            requireReconciliationBestEffort(reservationKey);
+            throw new UncertainSideEffectException(
+                    "SMS gateway outcome is uncertain; reconciliation required", e);
         }
 
         if (receipt == null) {
             requireReconciliationBestEffort(reservationKey);
-            return safeHoldReason(
-                    "GATEWAY_EMPTY_RECEIPT_REQUIRES_RECONCILIATION",
-                    safetyStatus,
-                    idempotencyKey);
+            throw new UncertainSideEffectException(
+                    "SMS gateway returned an empty receipt; reconciliation required",
+                    new IllegalStateException("Empty gateway receipt"));
         }
 
         Map<String, Object> consumed;
@@ -199,8 +222,8 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
             consumed = quotaClient.markConsumed(reservationKey);
         } catch (RuntimeException e) {
             log.error(
-                    "Gateway đã phản hồi nhưng không xác nhận được CONSUMED. "
-                            + "Không được gửi lại [RequestId: {}]",
+                    "Gateway ─æ├ú phß║ún hß╗ôi nh╞░ng kh├┤ng x├íc nhß║¡n ─æ╞░ß╗úc CONSUMED. "
+                            + "Kh├┤ng ─æ╞░ß╗úc gß╗¡i lß║íi [RequestId: {}]",
                     requestId, e);
 
             requireReconciliationBestEffort(reservationKey);
@@ -213,8 +236,8 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
 
         if (!hasStatus(consumed, "CONSUMED")) {
             log.error(
-                    "Gateway đã phản hồi nhưng quota API trả về trạng thái "
-                            + "không phải CONSUMED. Yêu cầu đối soát "
+                    "Gateway ─æ├ú phß║ún hß╗ôi nh╞░ng quota API trß║ú vß╗ü trß║íng th├íi "
+                            + "kh├┤ng phß║úi CONSUMED. Y├¬u cß║ºu ─æß╗æi so├ít "
                             + "[RequestId: {}, ReservationKey: {}]",
                     requestId, reservationKey);
 
@@ -227,7 +250,7 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
         }
 
         log.info(
-                "Đã gửi SMS và ghi nhận quota "
+                "─É├ú gß╗¡i SMS v├á ghi nhß║¡n quota "
                         + "[IdempotencyKey: {}, RequestId: {}, Attempt: {}]",
                 idempotencyKey, requestId, attempt);
 
@@ -263,7 +286,7 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
             return safetyControlClient.getStatus();
         } catch (RuntimeException e) {
             log.error(
-                    "Không thể kiểm tra safety controls; chuyển sang Safe Hold "
+                    "Kh├┤ng thß╗â kiß╗âm tra safety controls; chuyß╗ân sang Safe Hold "
                             + "[JobKey: {}, IdempotencyKey: {}]",
                     job.getKey(), idempotencyKey, e);
             return null;
@@ -309,7 +332,7 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
         }
 
         log.warn(
-                "SMS dispatch được chuyển sang Safe Hold "
+                "SMS dispatch ─æ╞░ß╗úc chuyß╗ân sang Safe Hold "
                         + "[IdempotencyKey: {}, Reason: {}]",
                 idempotencyKey, reason);
 
@@ -322,12 +345,12 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
                     quotaClient.confirmNotSent(reservationKey);
             if (!hasStatus(result, "RELEASED")) {
                 log.error(
-                        "Không xác nhận được RELEASED cho reservation {}",
+                        "Kh├┤ng x├íc nhß║¡n ─æ╞░ß╗úc RELEASED cho reservation {}",
                         reservationKey);
             }
         } catch (RuntimeException e) {
             log.error(
-                    "Không thể xác nhận SMS chưa gửi cho reservation {}",
+                    "Kh├┤ng thß╗â x├íc nhß║¡n SMS ch╞░a gß╗¡i cho reservation {}",
                     reservationKey, e);
         }
     }
@@ -338,13 +361,13 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
                     quotaClient.requireReconciliation(reservationKey);
             if (!hasStatus(result, "RECONCILIATION_REQUIRED")) {
                 log.error(
-                        "Không xác nhận được RECONCILIATION_REQUIRED "
+                        "Kh├┤ng x├íc nhß║¡n ─æ╞░ß╗úc RECONCILIATION_REQUIRED "
                                 + "cho reservation {}",
                         reservationKey);
             }
         } catch (RuntimeException e) {
             log.error(
-                    "Không thể yêu cầu đối soát reservation {}",
+                    "Kh├┤ng thß╗â y├¬u cß║ºu ─æß╗æi so├ít reservation {}",
                     reservationKey, e);
         }
     }

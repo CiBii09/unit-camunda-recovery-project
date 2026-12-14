@@ -116,6 +116,18 @@ public class IdempotencyStore {
         });
     }
 
+    public void markSideEffectStarted(String idempotencyKey, String claimToken) {
+        int updated = jdbcTemplate.update(
+                "UPDATE worker_idempotency "
+                        + "SET lease_until = NULL, updated_at = CURRENT_TIMESTAMP "
+                        + "WHERE idempotency_key = ? AND status = 'PROCESSING' AND claim_token = ?",
+                idempotencyKey,
+                claimToken);
+        if (updated != 1) {
+            throw new IllegalStateException("Idempotency claim was lost before the external side effect");
+        }
+    }
+
     public Map<String, Object> getCompletionVariables(String idempotencyKey) {
         List<String> rows = jdbcTemplate.query(
                 "SELECT variables_json FROM worker_idempotency_results WHERE idempotency_key = ?",

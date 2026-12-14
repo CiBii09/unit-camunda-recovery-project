@@ -8,23 +8,30 @@ spring:
     url: "${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3307/camunda_recovery?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}"
     username: "${SPRING_DATASOURCE_USERNAME:${MYSQL_USER:camunda}}"
     password: "${SPRING_DATASOURCE_PASSWORD:${MYSQL_PASSWORD}}"
+
 worker:
   http:
     connect-timeout: 2s
     read-timeout: 15s
   suppression:
     base-url: "${WORKER_SUPPRESSION_BASE_URL:http://localhost:8080}"
+  customer-contact:
+    base-url: "${WORKER_CUSTOMER_CONTACT_BASE_URL:http://localhost:8080}"
+    api-token: "${WORKER_API_TOKEN:}"
   safety-controls:
     base-url: "${WORKER_SAFETY_CONTROLS_BASE_URL:http://localhost:8080}"
   sms-gateway:
     base-url: "${WORKER_SMS_GATEWAY_BASE_URL:http://localhost:4500}"
+  dead-letter:
+    base-url: "${WORKER_DEAD_LETTER_BASE_URL:http://localhost:8080}"
   quota:
     base-url: "${WORKER_QUOTA_BASE_URL:http://localhost:8080}"
     api-key: "${WORKER_INTERNAL_API_KEY:}"
   retry:
-    max-retries: 3
-    initial-backoff: 2s
-    max-backoff: 30s
+    max-retries: ${WORKER_RETRY_MAX_RETRIES:3}
+    initial-backoff: ${WORKER_RETRY_INITIAL_BACKOFF:2s}
+    max-backoff: ${WORKER_RETRY_MAX_BACKOFF:30s}
+
 zeebe:
   client:
     connection-mode: ADDRESS
@@ -32,3 +39,12 @@ zeebe:
       gateway-address: 127.0.0.1:26500
     security:
       plaintext: true
+
+camunda:
+  client:
+    mode: simple
+    zeebe:
+      broker:
+        gateway-address: localhost:26500
+      security:
+        plaintext: true

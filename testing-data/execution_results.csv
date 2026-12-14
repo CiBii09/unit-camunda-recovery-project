@@ -1,0 +1,471 @@
+﻿ID,Group,Scenario,Expected,Actual,Mock status,Trace,E2E status
+AT01-001,AT01,Duplicate event replay 0,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-002,AT01,Late completion 1,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-003,AT01,Missing sequence 2,'gap','gap',PASS,AT01,NOT RUN
+AT01-004,AT01,First event 3,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-005,AT01,Old sequence 4,'late','late',PASS,AT01,NOT RUN
+AT01-006,AT01,Duplicate event replay 5,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-007,AT01,Late completion 6,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-008,AT01,Missing sequence 7,'gap','gap',PASS,AT01,NOT RUN
+AT01-009,AT01,First event 8,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-010,AT01,Old sequence 9,'late','late',PASS,AT01,NOT RUN
+AT01-011,AT01,Duplicate event replay 10,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-012,AT01,Late completion 11,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-013,AT01,Missing sequence 12,'gap','gap',PASS,AT01,NOT RUN
+AT01-014,AT01,First event 13,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-015,AT01,Old sequence 14,'late','late',PASS,AT01,NOT RUN
+AT01-016,AT01,Duplicate event replay 15,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-017,AT01,Late completion 16,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-018,AT01,Missing sequence 17,'gap','gap',PASS,AT01,NOT RUN
+AT01-019,AT01,First event 18,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-020,AT01,Old sequence 19,'late','late',PASS,AT01,NOT RUN
+AT01-021,AT01,Duplicate event replay 20,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-022,AT01,Late completion 21,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-023,AT01,Missing sequence 22,'gap','gap',PASS,AT01,NOT RUN
+AT01-024,AT01,First event 23,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-025,AT01,Old sequence 24,'late','late',PASS,AT01,NOT RUN
+AT01-026,AT01,Duplicate event replay 25,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-027,AT01,Late completion 26,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-028,AT01,Missing sequence 27,'gap','gap',PASS,AT01,NOT RUN
+AT01-029,AT01,First event 28,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-030,AT01,Old sequence 29,'late','late',PASS,AT01,NOT RUN
+AT01-031,AT01,Duplicate event replay 30,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-032,AT01,Late completion 31,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-033,AT01,Missing sequence 32,'gap','gap',PASS,AT01,NOT RUN
+AT01-034,AT01,First event 33,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-035,AT01,Old sequence 34,'late','late',PASS,AT01,NOT RUN
+AT01-036,AT01,Duplicate event replay 35,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-037,AT01,Late completion 36,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-038,AT01,Missing sequence 37,'gap','gap',PASS,AT01,NOT RUN
+AT01-039,AT01,First event 38,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-040,AT01,Old sequence 39,'late','late',PASS,AT01,NOT RUN
+AT01-041,AT01,Duplicate event replay 40,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-042,AT01,Late completion 41,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-043,AT01,Missing sequence 42,'gap','gap',PASS,AT01,NOT RUN
+AT01-044,AT01,First event 43,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-045,AT01,Old sequence 44,'late','late',PASS,AT01,NOT RUN
+AT01-046,AT01,Duplicate event replay 45,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-047,AT01,Late completion 46,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-048,AT01,Missing sequence 47,'gap','gap',PASS,AT01,NOT RUN
+AT01-049,AT01,First event 48,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-050,AT01,Old sequence 49,'late','late',PASS,AT01,NOT RUN
+AT01-051,AT01,Duplicate event replay 50,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-052,AT01,Late completion 51,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-053,AT01,Missing sequence 52,'gap','gap',PASS,AT01,NOT RUN
+AT01-054,AT01,First event 53,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-055,AT01,Old sequence 54,'late','late',PASS,AT01,NOT RUN
+AT01-056,AT01,Duplicate event replay 55,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-057,AT01,Late completion 56,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-058,AT01,Missing sequence 57,'gap','gap',PASS,AT01,NOT RUN
+AT01-059,AT01,First event 58,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-060,AT01,Old sequence 59,'late','late',PASS,AT01,NOT RUN
+AT01-061,AT01,Duplicate event replay 60,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-062,AT01,Late completion 61,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-063,AT01,Missing sequence 62,'gap','gap',PASS,AT01,NOT RUN
+AT01-064,AT01,First event 63,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-065,AT01,Old sequence 64,'late','late',PASS,AT01,NOT RUN
+AT01-066,AT01,Duplicate event replay 65,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-067,AT01,Late completion 66,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-068,AT01,Missing sequence 67,'gap','gap',PASS,AT01,NOT RUN
+AT01-069,AT01,First event 68,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-070,AT01,Old sequence 69,'late','late',PASS,AT01,NOT RUN
+AT01-071,AT01,Duplicate event replay 70,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-072,AT01,Late completion 71,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-073,AT01,Missing sequence 72,'gap','gap',PASS,AT01,NOT RUN
+AT01-074,AT01,First event 73,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-075,AT01,Old sequence 74,'late','late',PASS,AT01,NOT RUN
+AT01-076,AT01,Duplicate event replay 75,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-077,AT01,Late completion 76,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-078,AT01,Missing sequence 77,'gap','gap',PASS,AT01,NOT RUN
+AT01-079,AT01,First event 78,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-080,AT01,Old sequence 79,'late','late',PASS,AT01,NOT RUN
+AT01-081,AT01,Duplicate event replay 80,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-082,AT01,Late completion 81,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-083,AT01,Missing sequence 82,'gap','gap',PASS,AT01,NOT RUN
+AT01-084,AT01,First event 83,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-085,AT01,Old sequence 84,'late','late',PASS,AT01,NOT RUN
+AT01-086,AT01,Duplicate event replay 85,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-087,AT01,Late completion 86,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-088,AT01,Missing sequence 87,'gap','gap',PASS,AT01,NOT RUN
+AT01-089,AT01,First event 88,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-090,AT01,Old sequence 89,'late','late',PASS,AT01,NOT RUN
+AT01-091,AT01,Duplicate event replay 90,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-092,AT01,Late completion 91,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-093,AT01,Missing sequence 92,'gap','gap',PASS,AT01,NOT RUN
+AT01-094,AT01,First event 93,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-095,AT01,Old sequence 94,'late','late',PASS,AT01,NOT RUN
+AT01-096,AT01,Duplicate event replay 95,"('duplicate', 1)","('duplicate', 1)",PASS,AT01,NOT RUN
+AT01-097,AT01,Late completion 96,"('late', 'blocked')","('late', 'blocked')",PASS,AT01,NOT RUN
+AT01-098,AT01,Missing sequence 97,'gap','gap',PASS,AT01,NOT RUN
+AT01-099,AT01,First event 98,'accepted','accepted',PASS,AT01,NOT RUN
+AT01-100,AT01,Old sequence 99,'late','late',PASS,AT01,NOT RUN
+AT03-001,AT03,consent=False variant 0,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-002,AT03,purpose=False variant 1,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-003,AT03,verified=False variant 2,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-004,AT03,age=61 variant 3,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-005,AT03,auth_age=6 variant 4,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-006,AT03,hour=8 variant 5,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-007,AT03,hour=18 variant 6,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-008,AT03,count=2 variant 7,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-009,AT03,spacing=47 variant 8,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-010,AT03,Kill switch 9,"('sent', 'blocked', 1)","('sent', 'blocked', 1)",PASS,AT03,NOT RUN
+AT03-011,AT03,consent=False variant 10,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-012,AT03,purpose=False variant 11,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-013,AT03,verified=False variant 12,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-014,AT03,age=61 variant 13,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-015,AT03,auth_age=6 variant 14,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-016,AT03,hour=8 variant 15,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-017,AT03,hour=18 variant 16,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-018,AT03,count=2 variant 17,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-019,AT03,spacing=47 variant 18,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-020,AT03,Kill switch 19,"('sent', 'blocked', 1)","('sent', 'blocked', 1)",PASS,AT03,NOT RUN
+AT03-021,AT03,consent=False variant 20,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-022,AT03,purpose=False variant 21,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-023,AT03,verified=False variant 22,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-024,AT03,age=61 variant 23,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-025,AT03,auth_age=6 variant 24,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-026,AT03,hour=8 variant 25,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-027,AT03,hour=18 variant 26,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-028,AT03,count=2 variant 27,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-029,AT03,spacing=47 variant 28,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-030,AT03,Kill switch 29,"('sent', 'blocked', 1)","('sent', 'blocked', 1)",PASS,AT03,NOT RUN
+AT03-031,AT03,consent=False variant 30,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-032,AT03,purpose=False variant 31,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-033,AT03,verified=False variant 32,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-034,AT03,age=61 variant 33,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-035,AT03,auth_age=6 variant 34,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-036,AT03,hour=8 variant 35,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-037,AT03,hour=18 variant 36,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-038,AT03,count=2 variant 37,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-039,AT03,spacing=47 variant 38,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-040,AT03,Kill switch 39,"('sent', 'blocked', 1)","('sent', 'blocked', 1)",PASS,AT03,NOT RUN
+AT03-041,AT03,consent=False variant 40,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-042,AT03,purpose=False variant 41,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-043,AT03,verified=False variant 42,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-044,AT03,age=61 variant 43,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-045,AT03,auth_age=6 variant 44,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-046,AT03,hour=8 variant 45,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-047,AT03,hour=18 variant 46,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-048,AT03,count=2 variant 47,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-049,AT03,spacing=47 variant 48,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-050,AT03,Kill switch 49,"('sent', 'blocked', 1)","('sent', 'blocked', 1)",PASS,AT03,NOT RUN
+AT03-051,AT03,consent=False variant 50,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-052,AT03,purpose=False variant 51,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-053,AT03,verified=False variant 52,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-054,AT03,age=61 variant 53,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-055,AT03,auth_age=6 variant 54,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-056,AT03,hour=8 variant 55,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-057,AT03,hour=18 variant 56,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-058,AT03,count=2 variant 57,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-059,AT03,spacing=47 variant 58,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-060,AT03,Kill switch 59,"('sent', 'blocked', 1)","('sent', 'blocked', 1)",PASS,AT03,NOT RUN
+AT03-061,AT03,consent=False variant 60,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-062,AT03,purpose=False variant 61,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-063,AT03,verified=False variant 62,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-064,AT03,age=61 variant 63,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-065,AT03,auth_age=6 variant 64,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-066,AT03,hour=8 variant 65,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-067,AT03,hour=18 variant 66,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-068,AT03,count=2 variant 67,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-069,AT03,spacing=47 variant 68,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-070,AT03,Kill switch 69,"('sent', 'blocked', 1)","('sent', 'blocked', 1)",PASS,AT03,NOT RUN
+AT03-071,AT03,consent=False variant 70,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-072,AT03,purpose=False variant 71,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-073,AT03,verified=False variant 72,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-074,AT03,age=61 variant 73,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-075,AT03,auth_age=6 variant 74,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-076,AT03,hour=8 variant 75,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-077,AT03,hour=18 variant 76,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-078,AT03,count=2 variant 77,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-079,AT03,spacing=47 variant 78,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-080,AT03,Kill switch 79,"('sent', 'blocked', 1)","('sent', 'blocked', 1)",PASS,AT03,NOT RUN
+AT03-081,AT03,consent=False variant 80,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-082,AT03,purpose=False variant 81,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-083,AT03,verified=False variant 82,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-084,AT03,age=61 variant 83,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-085,AT03,auth_age=6 variant 84,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-086,AT03,hour=8 variant 85,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-087,AT03,hour=18 variant 86,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-088,AT03,count=2 variant 87,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-089,AT03,spacing=47 variant 88,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-090,AT03,Kill switch 89,"('sent', 'blocked', 1)","('sent', 'blocked', 1)",PASS,AT03,NOT RUN
+AT03-091,AT03,consent=False variant 90,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-092,AT03,purpose=False variant 91,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-093,AT03,verified=False variant 92,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-094,AT03,age=61 variant 93,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-095,AT03,auth_age=6 variant 94,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-096,AT03,hour=8 variant 95,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-097,AT03,hour=18 variant 96,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-098,AT03,count=2 variant 97,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-099,AT03,spacing=47 variant 98,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-100,AT03,Kill switch 99,"('sent', 'blocked', 1)","('sent', 'blocked', 1)",PASS,AT03,NOT RUN
+AT03-101,AT03,consent=False variant 100,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-102,AT03,purpose=False variant 101,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-103,AT03,verified=False variant 102,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-104,AT03,age=61 variant 103,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-105,AT03,auth_age=6 variant 104,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-106,AT03,hour=8 variant 105,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-107,AT03,hour=18 variant 106,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-108,AT03,count=2 variant 107,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-109,AT03,spacing=47 variant 108,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-110,AT03,Kill switch 109,"('sent', 'blocked', 1)","('sent', 'blocked', 1)",PASS,AT03,NOT RUN
+AT03-111,AT03,consent=False variant 110,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-112,AT03,purpose=False variant 111,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-113,AT03,verified=False variant 112,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-114,AT03,age=61 variant 113,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-115,AT03,auth_age=6 variant 114,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-116,AT03,hour=8 variant 115,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-117,AT03,hour=18 variant 116,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-118,AT03,count=2 variant 117,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-119,AT03,spacing=47 variant 118,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-120,AT03,Kill switch 119,"('sent', 'blocked', 1)","('sent', 'blocked', 1)",PASS,AT03,NOT RUN
+AT03-121,AT03,consent=False variant 120,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-122,AT03,purpose=False variant 121,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-123,AT03,verified=False variant 122,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-124,AT03,age=61 variant 123,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-125,AT03,auth_age=6 variant 124,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-126,AT03,hour=8 variant 125,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-127,AT03,hour=18 variant 126,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-128,AT03,count=2 variant 127,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-129,AT03,spacing=47 variant 128,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-130,AT03,Kill switch 129,"('sent', 'blocked', 1)","('sent', 'blocked', 1)",PASS,AT03,NOT RUN
+AT03-131,AT03,consent=False variant 130,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-132,AT03,purpose=False variant 131,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-133,AT03,verified=False variant 132,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-134,AT03,age=61 variant 133,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-135,AT03,auth_age=6 variant 134,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-136,AT03,hour=8 variant 135,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-137,AT03,hour=18 variant 136,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-138,AT03,count=2 variant 137,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-139,AT03,spacing=47 variant 138,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-140,AT03,Kill switch 139,"('sent', 'blocked', 1)","('sent', 'blocked', 1)",PASS,AT03,NOT RUN
+AT03-141,AT03,consent=False variant 140,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-142,AT03,purpose=False variant 141,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-143,AT03,verified=False variant 142,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-144,AT03,age=61 variant 143,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-145,AT03,auth_age=6 variant 144,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-146,AT03,hour=8 variant 145,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-147,AT03,hour=18 variant 146,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-148,AT03,count=2 variant 147,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-149,AT03,spacing=47 variant 148,'blocked','blocked',PASS,AT03,NOT RUN
+AT03-150,AT03,Kill switch 149,"('sent', 'blocked', 1)","('sent', 'blocked', 1)",PASS,AT03,NOT RUN
+AT04-001,AT04,Unknown acceptance 0,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-002,AT04,Accepted retry 1,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-003,AT04,Concurrent worker 2,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-004,AT04,Unknown acceptance 3,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-005,AT04,Accepted retry 4,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-006,AT04,Concurrent worker 5,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-007,AT04,Unknown acceptance 6,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-008,AT04,Accepted retry 7,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-009,AT04,Concurrent worker 8,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-010,AT04,Unknown acceptance 9,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-011,AT04,Accepted retry 10,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-012,AT04,Concurrent worker 11,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-013,AT04,Unknown acceptance 12,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-014,AT04,Accepted retry 13,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-015,AT04,Concurrent worker 14,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-016,AT04,Unknown acceptance 15,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-017,AT04,Accepted retry 16,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-018,AT04,Concurrent worker 17,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-019,AT04,Unknown acceptance 18,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-020,AT04,Accepted retry 19,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-021,AT04,Concurrent worker 20,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-022,AT04,Unknown acceptance 21,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-023,AT04,Accepted retry 22,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-024,AT04,Concurrent worker 23,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-025,AT04,Unknown acceptance 24,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-026,AT04,Accepted retry 25,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-027,AT04,Concurrent worker 26,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-028,AT04,Unknown acceptance 27,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-029,AT04,Accepted retry 28,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-030,AT04,Concurrent worker 29,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-031,AT04,Unknown acceptance 30,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-032,AT04,Accepted retry 31,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-033,AT04,Concurrent worker 32,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-034,AT04,Unknown acceptance 33,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-035,AT04,Accepted retry 34,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-036,AT04,Concurrent worker 35,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-037,AT04,Unknown acceptance 36,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-038,AT04,Accepted retry 37,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-039,AT04,Concurrent worker 38,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-040,AT04,Unknown acceptance 39,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-041,AT04,Accepted retry 40,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-042,AT04,Concurrent worker 41,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-043,AT04,Unknown acceptance 42,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-044,AT04,Accepted retry 43,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-045,AT04,Concurrent worker 44,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-046,AT04,Unknown acceptance 45,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-047,AT04,Accepted retry 46,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-048,AT04,Concurrent worker 47,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-049,AT04,Unknown acceptance 48,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-050,AT04,Accepted retry 49,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-051,AT04,Concurrent worker 50,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-052,AT04,Unknown acceptance 51,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-053,AT04,Accepted retry 52,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-054,AT04,Concurrent worker 53,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-055,AT04,Unknown acceptance 54,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-056,AT04,Accepted retry 55,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-057,AT04,Concurrent worker 56,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-058,AT04,Unknown acceptance 57,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-059,AT04,Accepted retry 58,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-060,AT04,Concurrent worker 59,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-061,AT04,Unknown acceptance 60,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-062,AT04,Accepted retry 61,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-063,AT04,Concurrent worker 62,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-064,AT04,Unknown acceptance 63,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-065,AT04,Accepted retry 64,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-066,AT04,Concurrent worker 65,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-067,AT04,Unknown acceptance 66,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-068,AT04,Accepted retry 67,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-069,AT04,Concurrent worker 68,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-070,AT04,Unknown acceptance 69,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-071,AT04,Accepted retry 70,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-072,AT04,Concurrent worker 71,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-073,AT04,Unknown acceptance 72,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-074,AT04,Accepted retry 73,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-075,AT04,Concurrent worker 74,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-076,AT04,Unknown acceptance 75,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-077,AT04,Accepted retry 76,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-078,AT04,Concurrent worker 77,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-079,AT04,Unknown acceptance 78,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-080,AT04,Accepted retry 79,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-081,AT04,Concurrent worker 80,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-082,AT04,Unknown acceptance 81,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-083,AT04,Accepted retry 82,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-084,AT04,Concurrent worker 83,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-085,AT04,Unknown acceptance 84,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-086,AT04,Accepted retry 85,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-087,AT04,Concurrent worker 86,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-088,AT04,Unknown acceptance 87,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-089,AT04,Accepted retry 88,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-090,AT04,Concurrent worker 89,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-091,AT04,Unknown acceptance 90,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-092,AT04,Accepted retry 91,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-093,AT04,Concurrent worker 92,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-094,AT04,Unknown acceptance 93,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-095,AT04,Accepted retry 94,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-096,AT04,Concurrent worker 95,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-097,AT04,Unknown acceptance 96,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT04-098,AT04,Accepted retry 97,"('sent', 'duplicate', 1)","('sent', 'duplicate', 1)",PASS,AT04,NOT RUN
+AT04-099,AT04,Concurrent worker 98,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+AT04-100,AT04,Unknown acceptance 99,"('hold', 'hold', 1)","('hold', 'hold', 1)",PASS,AT04,NOT RUN
+AT05-001,AT05,template=False variant 0,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-002,AT05,approver=A variant 1,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-003,AT05,role=viewer variant 2,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-004,AT05,template=False variant 3,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-005,AT05,approver=A variant 4,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-006,AT05,role=viewer variant 5,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-007,AT05,template=False variant 6,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-008,AT05,approver=A variant 7,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-009,AT05,role=viewer variant 8,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-010,AT05,template=False variant 9,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-011,AT05,approver=A variant 10,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-012,AT05,role=viewer variant 11,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-013,AT05,template=False variant 12,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-014,AT05,approver=A variant 13,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-015,AT05,role=viewer variant 14,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-016,AT05,template=False variant 15,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-017,AT05,approver=A variant 16,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-018,AT05,role=viewer variant 17,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-019,AT05,template=False variant 18,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-020,AT05,approver=A variant 19,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-021,AT05,role=viewer variant 20,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-022,AT05,template=False variant 21,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-023,AT05,approver=A variant 22,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-024,AT05,role=viewer variant 23,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-025,AT05,template=False variant 24,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-026,AT05,approver=A variant 25,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-027,AT05,role=viewer variant 26,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-028,AT05,template=False variant 27,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-029,AT05,approver=A variant 28,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-030,AT05,role=viewer variant 29,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-031,AT05,template=False variant 30,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-032,AT05,approver=A variant 31,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-033,AT05,role=viewer variant 32,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-034,AT05,template=False variant 33,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-035,AT05,approver=A variant 34,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-036,AT05,role=viewer variant 35,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-037,AT05,template=False variant 36,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-038,AT05,approver=A variant 37,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-039,AT05,role=viewer variant 38,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-040,AT05,template=False variant 39,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-041,AT05,approver=A variant 40,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-042,AT05,role=viewer variant 41,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-043,AT05,template=False variant 42,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-044,AT05,approver=A variant 43,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-045,AT05,role=viewer variant 44,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-046,AT05,template=False variant 45,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-047,AT05,approver=A variant 46,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-048,AT05,role=viewer variant 47,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-049,AT05,template=False variant 48,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-050,AT05,approver=A variant 49,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-051,AT05,role=viewer variant 50,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-052,AT05,template=False variant 51,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-053,AT05,approver=A variant 52,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-054,AT05,role=viewer variant 53,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-055,AT05,template=False variant 54,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-056,AT05,approver=A variant 55,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-057,AT05,role=viewer variant 56,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-058,AT05,template=False variant 57,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-059,AT05,approver=A variant 58,'blocked','blocked',PASS,AT05,NOT RUN
+AT05-060,AT05,role=viewer variant 59,'blocked','blocked',PASS,AT05,NOT RUN
+VN05-001,VN05,Unicode ế × 0,0,0,PASS,AT05/AT04,NOT RUN
+VN05-002,VN05,Unicode ế × 1,1,1,PASS,AT05/AT04,NOT RUN
+VN05-003,VN05,Unicode ế × 69,1,1,PASS,AT05/AT04,NOT RUN
+VN05-004,VN05,Unicode ế × 70,1,1,PASS,AT05/AT04,NOT RUN
+VN05-005,VN05,Unicode ế × 71,2,2,PASS,AT05/AT04,NOT RUN
+VN05-006,VN05,Unicode ế × 133,2,2,PASS,AT05/AT04,NOT RUN
+VN05-007,VN05,Unicode ế × 134,2,2,PASS,AT05/AT04,NOT RUN
+VN05-008,VN05,Unicode ế × 135,3,3,PASS,AT05/AT04,NOT RUN
+VN05-009,VN05,Unicode ế × 201,3,3,PASS,AT05/AT04,NOT RUN
+VN05-010,VN05,Unicode ế × 202,4,4,PASS,AT05/AT04,NOT RUN
+VN05-011,VN05,Vietnam time 08:59,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-012,VN05,Vietnam time 09:00,'sent','sent',PASS,AT03,NOT RUN
+VN05-013,VN05,Vietnam time 09:01,'sent','sent',PASS,AT03,NOT RUN
+VN05-014,VN05,Vietnam time 17:59,'sent','sent',PASS,AT03,NOT RUN
+VN05-015,VN05,Vietnam time 18:00,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-016,VN05,Vietnam time 18:01,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-017,VN05,Cap count=1,'sent','sent',PASS,AT03,NOT RUN
+VN05-018,VN05,Cap count=2,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-019,VN05,Cap spacing=47,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-020,VN05,Cap spacing=48,'sent','sent',PASS,AT03,NOT RUN
+VN05-021,VN05,Refusal/purpose 1,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-022,VN05,Refusal/purpose 2,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-023,VN05,Refusal/purpose 3,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-024,VN05,Refusal/purpose 4,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-025,VN05,Refusal/purpose 5,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-026,VN05,Refusal/purpose 6,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-027,VN05,Refusal/purpose 7,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-028,VN05,Refusal/purpose 8,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-029,VN05,Refusal/purpose 9,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-030,VN05,Refusal/purpose 10,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-031,VN05,Stale source 61s,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-032,VN05,Late completion 2,"('late', 'blocked')","('late', 'blocked')",PASS,AT01/AT03,NOT RUN
+VN05-033,VN05,Stale source 63s,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-034,VN05,Late completion 4,"('late', 'blocked')","('late', 'blocked')",PASS,AT01/AT03,NOT RUN
+VN05-035,VN05,Stale source 65s,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-036,VN05,Late completion 6,"('late', 'blocked')","('late', 'blocked')",PASS,AT01/AT03,NOT RUN
+VN05-037,VN05,Stale source 67s,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-038,VN05,Late completion 8,"('late', 'blocked')","('late', 'blocked')",PASS,AT01/AT03,NOT RUN
+VN05-039,VN05,Stale source 69s,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-040,VN05,Late completion 10,"('late', 'blocked')","('late', 'blocked')",PASS,AT01/AT03,NOT RUN
+VN05-041,VN05,Unverified recipient 1,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-042,VN05,Unverified recipient 2,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-043,VN05,Unverified recipient 3,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-044,VN05,Unverified recipient 4,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-045,VN05,Unverified recipient 5,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-046,VN05,Unverified recipient 6,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-047,VN05,Unverified recipient 7,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-048,VN05,Unverified recipient 8,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-049,VN05,Unverified recipient 9,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-050,VN05,Unverified recipient 10,'blocked','blocked',PASS,AT03,NOT RUN
+VN05-051,VN05,Self approval 1,'blocked','blocked',PASS,AT05,NOT RUN
+VN05-052,VN05,Worker race 2,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+VN05-053,VN05,Self approval 3,'blocked','blocked',PASS,AT05,NOT RUN
+VN05-054,VN05,Worker race 4,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+VN05-055,VN05,Self approval 5,'blocked','blocked',PASS,AT05,NOT RUN
+VN05-056,VN05,Worker race 6,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+VN05-057,VN05,Self approval 7,'blocked','blocked',PASS,AT05,NOT RUN
+VN05-058,VN05,Worker race 8,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN
+VN05-059,VN05,Self approval 9,'blocked','blocked',PASS,AT05,NOT RUN
+VN05-060,VN05,Worker race 10,"(['duplicate', 'sent'], 1)","(['duplicate', 'sent'], 1)",PASS,AT04,NOT RUN

@@ -47,6 +47,17 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+sourceSets {
+    test {
+        resources {
+            srcDir '../../bpmn'
+            srcDir '../../dmn'
+            srcDir '../../forms'
+            exclude '.gitkeep'
+        }
+    }
+}
+
 tasks.named('test') {
     useJUnitPlatform()
 }

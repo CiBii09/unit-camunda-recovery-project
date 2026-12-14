@@ -1,0 +1,13 @@
+{
+  "components": [
+    {
+      "id": "safe-hold-information",
+      "type": "text",
+      "text": "Dispatch is paused by a safety control or an unavailable safety status. Verify safety controls before completing this review. To cancel the process, correlate the RecoveryStopRequested message."
+    }
+  ],
+  "type": "default",
+  "id": "safety-hold-review",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.5.0"
+}

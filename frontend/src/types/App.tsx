@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Sidebar } from './components/layout/Sidebar';
-import { Header } from './components/layout/Header';
-import { StaffHelpQueuePage } from './pages/StaffHelpQueuePage';
-import { DashboardPage } from './pages/DashboardPage';
-import { fetchSafetyStateFromApi } from './services/safetyAuditStore';
+import { Sidebar } from '../components/layout/Sidebar';
+import { Header } from '../components/layout/Header';
+import { StaffHelpQueuePage } from '../pages/StaffHelpQueuePage';
+import { DashboardPage } from '../pages/DashboardPage';
+import { fetchSafetyStateFromApi } from '../services/safetyAuditStore';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'QUEUE' | 'DASHBOARD'>('QUEUE');

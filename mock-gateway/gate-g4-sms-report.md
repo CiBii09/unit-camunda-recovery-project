@@ -1,6 +1,6 @@
 # Báo cáo Thông số Tích hợp SMS Gateway — Gate G4
 
-- **Thời điểm chạy:** 2026-11-28T00:52:50.947Z
+- **Thời điểm chạy:** 2026-11-28T01:10:44.623Z
 - **Target:** `http://localhost:4500`
 - **Tổng số request gửi tin:** 100
 
@@ -12,7 +12,7 @@
 | Bị giới hạn tần suất (HTTP 429) | 85 | Bảo vệ gateway khi vượt ngưỡng rate limit |
 | Lỗi gateway / mạng (5xx / 0) | 0 | Bao gồm timeout / lỗi kết nối |
 | **Tỷ lệ thành công** | **15.00%** | `successCount / TOTAL_REQUESTS` |
-| **Độ trễ trung bình** | **0.33 ms** | Max latency: `2.64 ms` |
+| **Độ trễ trung bình** | **0.44 ms** | Max latency: `0.82 ms` |
 | **Tỷ lệ lỗi gateway** | **0.00%** | `gatewayErrorCount / TOTAL_REQUESTS` |
 
 ## 2. Xác nhận ổn định luồng SMS, DLR & Safety Controls

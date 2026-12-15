@@ -1,3 +1,7 @@
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+
+export const SAFETY_SYNC_EVENT = 'bank-ai-06-safety-sync';
+
 export interface SafetyState {
   globalKillSwitch: boolean;
   queuePaused: boolean;
@@ -13,84 +17,130 @@ export interface AuditLogEntry {
   action: string;
   opaqueRef: string;
   reason: string;
-  outcome: 'SUCCESS' | 'FAILED';
+  outcome: 'SUCCESS' | 'BLOCKED' | 'FAILED' | string;
 }
 
-const SAFETY_KEY = 'unit-camunda-safety-state';
-const AUDIT_KEY = 'unit-camunda-safety-audit';
-
-export const SAFETY_SYNC_EVENT = 'unit-camunda-safety-sync';
-
-const defaultSafetyState = (): SafetyState => ({
+let cachedSafetyState: SafetyState = {
   globalKillSwitch: false,
   queuePaused: false,
-  reason: 'System active',
+  reason: 'System operating normally',
   updatedAt: new Date().toISOString(),
-  updatedBy: 'System',
-});
-
-export const getSafetyState = (): SafetyState => {
-  try {
-    const saved = window.localStorage.getItem(SAFETY_KEY);
-    return saved ? { ...defaultSafetyState(), ...JSON.parse(saved) } : defaultSafetyState();
-  } catch {
-    return defaultSafetyState();
-  }
+  updatedBy: 'SYSTEM',
 };
 
-export const getLocalAuditLogs = (): AuditLogEntry[] => {
-  try {
-    const saved = window.localStorage.getItem(AUDIT_KEY);
-    return saved ? (JSON.parse(saved) as AuditLogEntry[]) : [];
-  } catch {
-    return [];
-  }
-};
+export function getSafetyState(): SafetyState {
+  return cachedSafetyState;
+}
 
-export const updateSafetyState = (
-  changes: Partial<Pick<SafetyState, 'globalKillSwitch' | 'queuePaused'>>,
-  action: string,
-  reason: string
-): SafetyState => {
-  const current = getSafetyState();
+export function formatVietnamTime(isoString?: string | null): string {
+  if (!isoString) return '--:--:--';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return isoString;
+
+  try {
+    const formatter = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour12: false,
+    });
+    const parts = formatter.formatToParts(date);
+    const get = (type: string) => parts.find((p) => p.type === type)?.value || '';
+    return `${get('hour')}:${get('minute')}:${get('second')} ${get('day')}/${get('month')}/${get('year')}`;
+  } catch {
+    return date.toLocaleString('vi-VN');
+  }
+}
+
+function normalizeSafetyResponse(raw: Record<string, unknown>): SafetyState {
   const updated: SafetyState = {
-    ...current,
-    ...changes,
-    reason,
-    updatedAt: new Date().toISOString(),
-    updatedBy: 'INT 04 Operator',
+    globalKillSwitch: Boolean(
+      raw.kill_switch_enabled ?? raw.global_kill_switch ?? raw.killSwitchEnabled ?? false
+    ),
+    queuePaused: Boolean(
+      raw.queue_paused ?? raw.queuePaused ?? false
+    ),
+    reason: String(raw.reason || raw.last_reason || 'Updated via SafetyControls'),
+    updatedAt: String(raw.updated_at || raw.updatedAt || new Date().toISOString()),
+    updatedBy: String(raw.updated_by || raw.operator_id || raw.operatorId || 'INT 04 Operator'),
   };
-
-  window.localStorage.setItem(SAFETY_KEY, JSON.stringify(updated));
-  appendAuditLog({
-    id: `${Date.now()}-${action}`,
-    timestamp: updated.updatedAt,
-    actor: updated.updatedBy,
-    action,
-    opaqueRef: 'SYSTEM',
-    reason,
-    outcome: 'SUCCESS',
-  });
+  cachedSafetyState = updated;
   window.dispatchEvent(new Event(SAFETY_SYNC_EVENT));
   return updated;
-};
+}
 
-export const appendAuditLog = (entry: AuditLogEntry): void => {
-  const logs = getLocalAuditLogs();
-  window.localStorage.setItem(AUDIT_KEY, JSON.stringify([entry, ...logs].slice(0, 500)));
-};
+export async function fetchSafetyStateFromApi(): Promise<SafetyState> {
+  const res = await fetch(`${API_BASE}/api/v1/safety/status`);
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  return normalizeSafetyResponse(data || {});
+}
 
-export const formatVietnamTime = (value: string | null | undefined): string => {
-  if (!value) return '--';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '--';
-  return date.toLocaleString('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
+export async function toggleKillSwitchApi(
+  enabled: boolean,
+  reason: string,
+  operatorId = 'INT 04 Operator'
+): Promise<SafetyState> {
+  const res = await fetch(`${API_BASE}/api/v1/safety/kill-switch`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      enabled,
+      reason: reason.trim(),
+      operatorId,
+    }),
   });
-};
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.detail || `Failed to update Kill-Switch (HTTP ${res.status})`);
+  }
+  const data = await res.json();
+  return normalizeSafetyResponse(data || {});
+}
+
+export async function toggleQueuePauseApi(
+  paused: boolean,
+  reason: string,
+  operatorId = 'INT 04 Operator'
+): Promise<SafetyState> {
+  const res = await fetch(`${API_BASE}/api/v1/safety/queue-pause`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      paused,
+      reason: reason.trim(),
+      operatorId,
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.detail || `Failed to update Queue Pause (HTTP ${res.status})`);
+  }
+  const data = await res.json();
+  return normalizeSafetyResponse(data || {});
+}
+
+export async function fetchSafetyAuditLogsApi(): Promise<AuditLogEntry[]> {
+  const res = await fetch(`${API_BASE}/api/v1/safety/audit-logs`);
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  const list = Array.isArray(data) ? data : Array.isArray(data?.logs) ? data.logs : [];
+
+  return list.map((item: Record<string, unknown>, idx: number) => ({
+    id: String(item.id || item.audit_id || `SAFETY-LOG-${idx + 1}`),
+    timestamp: String(item.timestamp || item.created_at || new Date().toISOString()),
+    actor: String(item.operator_id || item.operatorId || item.actor || 'INT 04 Operator'),
+    action: String(item.action || item.event_type || 'SAFETY_CONTROL'),
+    opaqueRef: String(item.opaque_ref || item.opaqueRef || 'SYSTEM-CTRL'),
+    reason: String(item.reason || '--'),
+    outcome: String(item.outcome || 'SUCCESS'),
+  }));
+}

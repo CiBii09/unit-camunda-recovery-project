@@ -357,3 +357,36 @@ def test_dispatch_by_ref_rechecks_current_application(tmp_path):
 
     assert result["allowed_for_next_gates"] is False
     assert result["reason"] == "BLOCK_STATUS_UNAVAILABLE"
+
+
+def test_dispatch_by_ref_blocks_status_that_becomes_stale(tmp_path):
+    service, provider, now = make_service(tmp_path)
+    applicant_key = key_for_arm(service, "TREATMENT")
+
+    provider.update_status({
+        "bank": "BANK_A",
+        "applicant_key": applicant_key,
+        "application_id": "APPLICATION_TEST",
+        "status": "STARTED",
+        "updated_at": now.isoformat(),
+        "version": 1,
+    })
+
+    assignment = service.assign_if_eligible(
+        "BANK_A", applicant_key, "APPLICATION_TEST", now
+    )
+
+    assert assignment["status"] == "ASSIGNED"
+
+    dispatch_time = now + timedelta(seconds=61)
+
+    result = service.check_before_dispatch_by_ref(
+        assignment["assignment"]["assignment_ref"],
+        "BANK_A",
+        "APPLICATION_TEST",
+        dispatch_time,
+    )
+
+    assert result["allowed_for_next_gates"] is False
+    assert result["reason"] == "BLOCK_STATUS_UNAVAILABLE"
+    assert result["detail"] == "Application status is stale"

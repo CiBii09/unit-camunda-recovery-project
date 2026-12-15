@@ -1,7 +1,7 @@
 ﻿from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
-from threading import Barrier
-
+from threading import Barrier, Lock
+from time import sleep
 from src.event_processor import EventProcessor
 
 
@@ -108,3 +108,112 @@ def test_safe_hold_event_can_be_retried_after_status_refresh():
 
     assert second_result["status"] == "ACCEPTED"
     assert processor.total_processed() == 1
+
+def test_different_event_ids_for_same_application_are_serialized():
+    processor = EventProcessor()
+
+    original_process = processor._process_validated_event
+
+    active_count = 0
+    max_active_count = 0
+    guard = Lock()
+
+    def tracked_process(**kwargs):
+        nonlocal active_count, max_active_count
+
+        with guard:
+            active_count += 1
+            max_active_count = max(
+                max_active_count,
+                active_count,
+            )
+
+        try:
+            sleep(0.1)
+            return original_process(**kwargs)
+        finally:
+            with guard:
+                active_count -= 1
+
+    processor._process_validated_event = tracked_process
+
+    now = datetime.now(timezone.utc)
+    status_time = now.isoformat()
+
+    events = [
+        sample_event(
+            event_id="EVENT-SAME-APP-001",
+            sequence=1,
+            application_id="APPLICATION-SAME",
+        ),
+        sample_event(
+            event_id="EVENT-SAME-APP-002",
+            sequence=2,
+            application_id="APPLICATION-SAME",
+        ),
+    ]
+
+    barrier = Barrier(2)
+
+    def process(event):
+        barrier.wait()
+        return processor.process_event(
+            event,
+            status_time=status_time,
+            now=now,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(process, events))
+
+    assert max_active_count == 1
+    assert all(
+        result["status"] in ("ACCEPTED", "SAFE_HOLD")
+        for result in results
+    )
+
+
+def test_different_applications_can_be_processed_concurrently():
+    processor = EventProcessor()
+
+    barrier = Barrier(2)
+
+    original_process = processor._process_validated_event
+
+    def synchronized_process(**kwargs):
+        barrier.wait(timeout=3)
+        return original_process(**kwargs)
+
+    processor._process_validated_event = synchronized_process
+
+    now = datetime.now(timezone.utc)
+    status_time = now.isoformat()
+
+    events = [
+        sample_event(
+            event_id="EVENT-APP-A",
+            sequence=1,
+            application_id="APPLICATION-A",
+        ),
+        sample_event(
+            event_id="EVENT-APP-B",
+            sequence=1,
+            application_id="APPLICATION-B",
+        ),
+    ]
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(
+            executor.map(
+                lambda event: processor.process_event(
+                    event,
+                    status_time=status_time,
+                    now=now,
+                ),
+                events,
+            )
+        )
+
+    assert all(result["status"] == "ACCEPTED" for result in results)
+from threading import Barrier, Lock
+from time import sleep

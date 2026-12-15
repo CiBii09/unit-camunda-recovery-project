@@ -1,203 +1,229 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { AlertTriangle, PauseCircle, Power, ShieldCheck } from 'lucide-react';
+import {
+  fetchSafetyStateFromApi,
+  getSafetyState,
+  SAFETY_SYNC_EVENT,
+  SafetyState,
+  toggleKillSwitchApi,
+  toggleQueuePauseApi,
+} from '../../services/safetyAuditStore';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
+interface SafetyControlsProps {
+  onStateUpdated?: (state: SafetyState) => void;
+}
 
-export const SafetyControls: React.FC = () => {
-  const [isQueuePaused, setIsQueuePaused] = useState<boolean>(false);
-  const [isKillSwitchActive, setIsKillSwitchActive] = useState<boolean>(false);
-  const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
-  const [reason, setReason] = useState<string>('');
-  const [lastActionLog, setLastActionLog] = useState<string>('System Active');
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+export const SafetyControls: React.FC<SafetyControlsProps> = ({ onStateUpdated }) => {
+  const [safety, setSafety] = useState<SafetyState>(() => getSafetyState());
+  const [confirmControl, setConfirmControl] = useState<{
+    type: 'KILL_SWITCH' | 'QUEUE_PAUSE';
+    nextValue: boolean;
+  } | null>(null);
+  const [controlReason, setControlReason] = useState<string>('');
+  const [controlSubmitting, setControlSubmitting] = useState<boolean>(false);
+  const [controlError, setControlError] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchSafetyStatus = async () => {
+    const loadState = async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/safety/status`);
-        if (!res.ok) return;
-        const data = await res.json();
-        setIsKillSwitchActive(Boolean(data.killSwitchActive));
-        setIsQueuePaused(Boolean(data.queuePaused));
-        if (data.lastUpdatedAt) {
-          const syncedTime = new Date(data.lastUpdatedAt).toLocaleTimeString('vi-VN');
-          setLastActionLog(`[${syncedTime}] Synced (${data.lastUpdatedBy || 'System'})`);
-        }
+        const latest = await fetchSafetyStateFromApi();
+        setSafety(latest);
+        onStateUpdated?.(latest);
       } catch {
-        // Giữ nguyên state local khi backend chưa khởi chạy
+        setSafety(getSafetyState());
       }
     };
 
-    fetchSafetyStatus();
-  }, []);
+    loadState();
 
-  const handleToggleQueuePause = async () => {
-    if (isSubmitting) return;
-    const nextState = !isQueuePaused;
-    const time = new Date().toLocaleTimeString('vi-VN');
+    const syncSafety = () => {
+      const current = getSafetyState();
+      setSafety(current);
+      onStateUpdated?.(current);
+    };
 
-    setIsSubmitting(true);
-    try {
-      const res = await fetch(`${API_BASE_URL}/safety/queue-pause`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          paused: nextState,
-          reason: nextState ? 'Tạm dừng hàng đợi gửi SMS' : 'Tiếp tục hàng đợi gửi SMS',
-          operatorId: 'CB',
-        }),
-      });
-      if (!res.ok) throw new Error('Failed to toggle queue pause');
-      const data = await res.json();
-      const updatedPaused = Boolean(data.queuePaused ?? nextState);
-      setIsQueuePaused(updatedPaused);
-      setLastActionLog(
-        updatedPaused
-          ? `[${time}] Queue Paused${data.auditLogId ? ` (${data.auditLogId})` : ''}`
-          : `[${time}] Queue Resumed${data.auditLogId ? ` (${data.auditLogId})` : ''}`
-      );
-    } catch {
-      setIsQueuePaused(nextState);
-      setLastActionLog(nextState ? `[${time}] Queue Paused` : `[${time}] Queue Resumed`);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+    window.addEventListener(SAFETY_SYNC_EVENT, syncSafety);
+    return () => window.removeEventListener(SAFETY_SYNC_EVENT, syncSafety);
+  }, [onStateUpdated]);
 
-  const handleConfirmKillSwitch = async () => {
-    if (!reason.trim()) {
-      alert('Vui lòng nhập lý do dừng khẩn cấp!');
+  const handleConfirmSafetyChange = async () => {
+    if (!confirmControl) return;
+    if (controlReason.trim().length < 10) {
+      setControlError('Vui lòng nhập lý do kiểm toán tối thiểu 10 ký tự (SEC 04).');
       return;
     }
-    if (isSubmitting) return;
 
-    const trimmedReason = reason.trim();
-    const time = new Date().toLocaleTimeString('vi-VN');
+    setControlSubmitting(true);
+    setControlError(null);
 
-    setIsSubmitting(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/safety/kill-switch`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          enabled: true,
-          reason: trimmedReason,
-          operatorId: 'CB',
-        }),
-      });
-      if (!res.ok) throw new Error('Failed to activate kill-switch');
-      const data = await res.json();
-      setIsKillSwitchActive(Boolean(data.killSwitchActive ?? true));
-      setIsQueuePaused(true);
-      setShowConfirmModal(false);
-      setLastActionLog(
-        `[${time}] KILL-SWITCH ACTIVE: ${trimmedReason}${data.auditLogId ? ` (${data.auditLogId})` : ''}`
+      const updated =
+        confirmControl.type === 'KILL_SWITCH'
+          ? await toggleKillSwitchApi(confirmControl.nextValue, controlReason, 'INT 04 Operator')
+          : await toggleQueuePauseApi(confirmControl.nextValue, controlReason, 'INT 04 Operator');
+
+      setSafety(updated);
+      onStateUpdated?.(updated);
+      setControlReason('');
+      setConfirmControl(null);
+    } catch (err) {
+      setControlError(
+        err instanceof Error ? err.message : 'Lỗi kết nối Backend khi cập nhật SafetyControls.'
       );
-    } catch {
-      setIsKillSwitchActive(true);
-      setIsQueuePaused(true);
-      setShowConfirmModal(false);
-      setLastActionLog(`[${time}] KILL-SWITCH ACTIVE: ${trimmedReason}`);
     } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleResetKillSwitch = async () => {
-    if (!window.confirm('Xác nhận tắt chế độ Kill-Switch?')) return;
-    if (isSubmitting) return;
-
-    const time = new Date().toLocaleTimeString('vi-VN');
-
-    setIsSubmitting(true);
-    try {
-      const res = await fetch(`${API_BASE_URL}/safety/kill-switch`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          enabled: false,
-          reason: 'Tắt chế độ Kill-Switch từ giao diện',
-          operatorId: 'CB',
-        }),
-      });
-      if (!res.ok) throw new Error('Failed to reset kill-switch');
-      const data = await res.json();
-      setIsKillSwitchActive(Boolean(data.killSwitchActive ?? false));
-      setReason('');
-      setLastActionLog(`[${time}] System Reset${data.auditLogId ? ` (${data.auditLogId})` : ''}`);
-    } catch {
-      setIsKillSwitchActive(false);
-      setReason('');
-      setLastActionLog(`[${time}] System Reset`);
-    } finally {
-      setIsSubmitting(false);
+      setControlSubmitting(false);
     }
   };
 
   return (
-    <div className="flex items-center gap-3">
-      <span className="hidden xl:inline-block text-xs px-2 py-1 rounded bg-slate-100 text-slate-700 border">
-        {lastActionLog}
-      </span>
-      <button
-        disabled={isKillSwitchActive || isSubmitting}
-        onClick={handleToggleQueuePause}
-        className={`px-3 py-1.5 rounded text-xs font-semibold border ${
-          isQueuePaused ? 'bg-amber-500 text-white' : 'bg-white text-slate-700'
-        } disabled:opacity-40`}
-      >
-        {isQueuePaused ? 'Resume Queue' : 'Queue Pause'}
-      </button>
-      {!isKillSwitchActive ? (
-        <button
-          disabled={isSubmitting}
-          onClick={() => setShowConfirmModal(true)}
-          className="px-3 py-1.5 rounded bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow disabled:opacity-40"
-        >
-          KILL-SWITCH
-        </button>
-      ) : (
-        <button
-          disabled={isSubmitting}
-          onClick={handleResetKillSwitch}
-          className="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-40"
-        >
-          Reset
-        </button>
-      )}
+    <>
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5">
+          <ShieldCheck size={18} className="text-blue-600" />
+          <div>
+            <h3 className="text-xs font-bold text-slate-800 flex items-center gap-2">
+              <span>Operational Safety Controls (ARC 07 / OPS 02)</span>
+              <span
+                className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold ${
+                  safety.globalKillSwitch
+                    ? 'bg-red-100 text-red-700'
+                    : safety.queuePaused
+                    ? 'bg-amber-100 text-amber-800'
+                    : 'bg-emerald-100 text-emerald-700'
+                }`}
+              >
+                {safety.globalKillSwitch
+                  ? 'KILL-SWITCH ON'
+                  : safety.queuePaused
+                  ? 'QUEUE PAUSED'
+                  : 'NORMAL'}
+              </span>
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              Real-time emergency stop &amp; queue pause persisted via Backend API (/api/v1/safety)
+            </p>
+          </div>
+        </div>
 
-      {showConfirmModal && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
-          <div className="bg-white border-2 border-red-500 p-5 rounded-lg max-w-md w-full text-slate-800 shadow-xl">
-            <h4 className="text-red-600 font-bold text-base mb-2">Xác nhận Kill-Switch</h4>
-            <p className="text-xs text-slate-600 mb-3">Hành động này sẽ chặn toàn bộ lệnh gửi SMS.</p>
-            <input
-              type="text"
-              placeholder="Nhập lý do dừng..."
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              className="w-full p-2 rounded border text-sm mb-4 outline-none focus:border-red-500"
-            />
-            <div className="flex justify-end gap-2">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setControlReason('');
+              setControlError(null);
+              setConfirmControl({
+                type: 'QUEUE_PAUSE',
+                nextValue: !safety.queuePaused,
+              });
+            }}
+            disabled={safety.globalKillSwitch || controlSubmitting}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold border flex items-center gap-2 transition-colors disabled:opacity-50 ${
+              safety.queuePaused
+                ? 'bg-amber-600 text-white border-amber-700 hover:bg-amber-700'
+                : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
+            }`}
+          >
+            <PauseCircle size={15} />
+            {safety.queuePaused ? 'Queue Paused (Click to Resume)' : 'Pause Help Queue'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setControlReason('');
+              setControlError(null);
+              setConfirmControl({
+                type: 'KILL_SWITCH',
+                nextValue: !safety.globalKillSwitch,
+              });
+            }}
+            disabled={controlSubmitting}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold border flex items-center gap-2 transition-colors disabled:opacity-50 ${
+              safety.globalKillSwitch
+                ? 'bg-red-600 text-white border-red-700 hover:bg-red-700'
+                : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
+            }`}
+          >
+            <Power size={15} />
+            {safety.globalKillSwitch
+              ? 'KILL-SWITCH ON (Click to Restore)'
+              : 'Global Kill-Switch'}
+          </button>
+        </div>
+      </div>
+
+      {confirmControl && (
+        <div className="fixed inset-0 bg-slate-900/40 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-lg max-w-md w-full p-5 space-y-4">
+            <div className="flex items-center gap-2 text-slate-800">
+              <AlertTriangle size={18} className="text-amber-600" />
+              <h4 className="text-sm font-bold">
+                Confirm{' '}
+                {confirmControl.type === 'KILL_SWITCH'
+                  ? 'Global Kill-Switch'
+                  : 'Help Queue Pause'}{' '}
+                ({confirmControl.nextValue ? 'ACTIVATE' : 'RESTORE'})
+              </h4>
+            </div>
+            <p className="text-xs text-slate-600">
+              Per SEC 04 &amp; ARC 07, every operational stop or resume action requires an explicit audit
+              reason (min 10 chars) persisted to Backend Audit Trail.
+            </p>
+            <div>
+              <div className="flex justify-between items-center mb-1">
+                <label className="text-[11px] font-bold text-slate-700">
+                  Mandatory Audit Reason *
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setControlReason(
+                      confirmControl.nextValue
+                        ? 'Tạm dừng khẩn cấp để kiểm tra an toàn kết nối Core Banking (OPS 02).'
+                        : 'Hoàn tất kiểm tra an toàn hệ thống, khôi phục vận hành bình thường.'
+                    )
+                  }
+                  className="text-[10px] text-blue-600 hover:underline font-semibold"
+                >
+                  + Điền mẫu chuẩn
+                </button>
+              </div>
+              <textarea
+                rows={3}
+                value={controlReason}
+                onChange={(e) => setControlReason(e.target.value)}
+                placeholder="Nhập rõ lý do thực hiện thao tác kiểm soát an toàn (tối thiểu 10 ký tự)..."
+                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500"
+              />
+              {controlError && (
+                <p className="text-[11px] text-red-600 font-semibold mt-1">{controlError}</p>
+              )}
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                disabled={isSubmitting}
-                onClick={() => setShowConfirmModal(false)}
-                className="px-3 py-1.5 rounded bg-slate-200 text-xs text-slate-700 disabled:opacity-40"
+                onClick={() => {
+                  setConfirmControl(null);
+                  setControlReason('');
+                  setControlError(null);
+                }}
+                disabled={controlSubmitting}
+                className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg"
               >
-                Hủy
+                Cancel
               </button>
               <button
                 type="button"
-                disabled={isSubmitting}
-                onClick={handleConfirmKillSwitch}
-                className="px-3 py-1.5 rounded bg-red-600 text-white text-xs font-bold disabled:opacity-40"
+                onClick={handleConfirmSafetyChange}
+                disabled={controlSubmitting || controlReason.trim().length < 10}
+                className="px-4 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 rounded-lg"
               >
-                Xác nhận
+                {controlSubmitting ? 'Saving...' : 'Confirm & Log Audit'}
               </button>
             </div>
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 };

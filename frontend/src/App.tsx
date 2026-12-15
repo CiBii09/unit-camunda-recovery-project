@@ -14,7 +14,6 @@ export const App: React.FC = () => {
       <div className="flex-1 flex flex-col overflow-hidden">
         <Header
           title={activeTab === 'QUEUE' ? 'Staff Help Queue (INT 04)' : 'System Recovery Dashboard'}
-          showKillSwitch={activeTab === 'DASHBOARD'}
         />
 
         {activeTab === 'QUEUE' ? <StaffHelpQueuePage /> : <DashboardPage />}

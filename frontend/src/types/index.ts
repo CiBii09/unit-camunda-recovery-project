@@ -8,14 +8,40 @@ export interface DashboardMetrics {
 }
 
 export interface HelpQueueTask {
-  id: string;
-  opaqueRefId: string;
-  maskedPhone: string;
-  priority: string;
-  episodeStatus: string;
-  createdAt: string;
-  age: number;
-  latestSummary: string;
+  id?: string;
+  task_id?: string;
+  opaque_refid?: string;
+  opaque_reference?: string;
+  applicant_ref?: string;
+  applicant_key?: string;
+  application_id?: string;
+  masked_phone?: string;
+  maskedPhone?: string;
+  phone?: string;
+  contact_route?: string;
+  priority?: string;
+  status?: 'OPEN' | 'RESOLVED' | 'CANCELLED' | string;
+  episodeStatus?: string;
+  application_status?: string;
+  event_type?: string;
+  createdAt?: string;
+  created_at?: string;
+  updated_at?: string;
+  resolved_at?: string;
+  age?: number;
+  latestSummary?: string;
+  source?: string;
+  resolution_note?: string;
+  note?: string;
+  reason?: string;
+  [key: string]: unknown;
+}
+
+export type QueueFilterStatus = 'OPEN' | 'RESOLVED' | 'CANCELLED' | 'ALL';
+
+export interface FeedbackBanner {
+  type: 'success' | 'error';
+  message: string;
 }
 
 export interface CamundaTask {

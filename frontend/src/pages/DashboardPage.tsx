@@ -13,6 +13,40 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
+import {
+  formatVietnamTime,
+  getLocalAuditLogs,
+  getSafetyState,
+  SAFETY_SYNC_EVENT,
+  SafetyState,
+  updateSafetyState,
+  AuditLogEntry,
+} from '../services/safetyAuditStore';
+
+interface DashboardTask {
+  id?: string;
+  task_id?: string;
+  status?: 'OPEN' | 'RESOLVED' | 'CANCELLED' | string;
+  opaque_reference?: string;
+  resolved_at?: string;
+  updated_at?: string;
+  created_at?: string;
+  resolution_note?: string;
+  note?: string;
+  reason?: string;
+}
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+
+export const DashboardPage: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<'monitoring' | 'evaluation' | 'suppression' | 'audit'>('monitoring');
+  const [metrics, setMetrics] = useState<Record<string, unknown>>({});
+  const [allTasks, setAllTasks] = useState<DashboardTask[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [latencySeconds, setLatencySeconds] = useState<number | null>(null);
+  const [systemHealthy, setSystemHealthy] = useState<boolean | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string>(new Date().toISOString());
+
   // SafetyControls state (ARC 07)
   const [safety, setSafety] = useState<SafetyState>(() => getSafetyState());
   const [confirmControl, setConfirmControl] = useState<{

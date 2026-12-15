@@ -18,6 +18,10 @@ import {
   SAFETY_SYNC_EVENT,
   SafetyState,
 } from '../services/safetyAuditStore';
+import { FeedbackBanner, HelpQueueTask, QueueFilterStatus } from '../types';
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+
 export const StaffHelpQueuePage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<QueueFilterStatus>('OPEN');
   const [searchTerm, setSearchTerm] = useState<string>('');
@@ -133,6 +137,7 @@ export const StaffHelpQueuePage: React.FC = () => {
   const isStaleData = freshnessAgeSeconds > 60;
   const isSystemBlocked = safety.globalKillSwitch || safety.queuePaused;
   const isTaskOpen = selectedTask?.status === 'OPEN';
+  const isCamundaFailure = selectedTask?.event_type === 'CAMUNDA_WORKER_FAILURE';
 
   const handleResolveTask = async (action: 'RETRY' | 'CANCEL') => {
     if (!selectedTask) return;
@@ -176,6 +181,8 @@ export const StaffHelpQueuePage: React.FC = () => {
 
       // Ghi nhận vết kiểm toán chống giả mạo (SEC 04)
       appendAuditLog({
+        id: `${Date.now()}-${action}`,
+        timestamp: new Date().toISOString(),
         actor: 'INT 04 Operator',
         action: action === 'RETRY' ? 'TASK_RETRIED' : 'TASK_CANCELLED',
         opaqueRef,
@@ -491,7 +498,8 @@ export const StaffHelpQueuePage: React.FC = () => {
             <div className="flex items-center gap-3">
               <button
                 onClick={() => handleResolveTask('RETRY')}
-                disabled={!selectedTask || !isTaskOpen || isSystemBlocked || submitting}
+                disabled={!selectedTask || !isTaskOpen || isSystemBlocked || submitting || isCamundaFailure}
+                title={isCamundaFailure ? 'Tạo process mới sau khi staff review; không retry job đã hoàn tất.' : undefined}
                 className="px-4 py-2 rounded-lg text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 flex items-center gap-1.5 transition-colors"
               >
                 <Play size={14} />
@@ -507,6 +515,11 @@ export const StaffHelpQueuePage: React.FC = () => {
                 Hủy bỏ ca lỗi (Cancel)
               </button>
             </div>
+            {isCamundaFailure && (
+              <p className="text-[11px] text-amber-700">
+                Job Camunda đã được đóng sau khi vào queue. Chỉ khởi chạy process mới sau khi staff xác minh nguyên nhân.
+              </p>
+            )}
           </div>
 
           {/* Latest State Summary & Hold Evidence (M INT 01 / SEC 04) */}

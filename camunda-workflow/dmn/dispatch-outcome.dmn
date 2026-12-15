@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+             xmlns:modeler="http://camunda.org/schema/modeler/1.0"
              id="Definitions_DispatchOutcome"
              name="Dispatch outcome decisions"
-             namespace="https://unit.example/camunda/sms-recovery">
+             namespace="https://unit.example/camunda/sms-recovery"
+             modeler:executionPlatform="Camunda Cloud"
+             modeler:executionPlatformVersion="8.5.0">
   <decision id="dispatchOutcomeDecision" name="Dispatch outcome">
     <decisionTable id="DispatchOutcomeTable" hitPolicy="FIRST">
       <input id="Input_Status">

@@ -1,0 +1,55 @@
+﻿Sprint,Source path (main),New path,Git blob SHA1,Bytes,Action
+Sprint1,testing-data/person7_qa/01_Test_Cases_30_With_Results (1).xlsx,testing-data/person7_qa/Sprint1/30_scenarios/01_Test_Cases_30_With_Results.xlsx,44b0197d17acb27549c1ba3519070eb0c7b6e840,8248,relocated
+Sprint1,testing-data/person7_qa/03_Test_Result_30.txt,testing-data/person7_qa/Sprint1/30_scenarios/03_Test_Result_30.txt,5f6ab83fdd2e0db160138a87089d721a93c604a6,4966,relocated
+Sprint1,testing-data/person7_qa/README.md,testing-data/person7_qa/Sprint1/30_scenarios/README_Original.md,54e73d192b8c1c244bd18a2f3295ac0cd83a42eb,864,relocated
+Sprint1,testing-data/person7_qa/test_30_scenarios.py,testing-data/person7_qa/Sprint1/30_scenarios/test_30_scenarios.py,9a6250780a3e2d0e1bf2bd4f85fdbafaa14a1a57,2033,relocated
+Sprint1,testing-data/person7_qa/test_cases_30.json,testing-data/person7_qa/Sprint1/30_scenarios/test_cases_30.json,5638a6ea7648145e2eb1302d5848db01f8747ab1,6286,relocated
+Sprint1,testing-data/person7_qa/UNIT_QA_Fixed_Package/01_Master_Test_Plan (2) (1).docx,testing-data/person7_qa/Sprint1/master_test_plan/01_Master_Test_Plan.docx,bebd6ef3e90463f20092dcf2d0e41cc726ffe1af,757005,relocated
+Sprint1,testing-data/person7_qa/UNIT_QA_Fixed_Package/02_Test_Data_1000.csv,testing-data/person7_qa/Sprint1/master_test_plan/02_Test_Data_1000.csv,405938605e8e3917f545d0e334d962271bcb432b,271638,relocated
+Sprint1,testing-data/person7_qa/UNIT_QA_Fixed_Package/03_test_unit_qa.py,testing-data/person7_qa/Sprint1/master_test_plan/03_test_unit_qa.py,55b0495d8285f0dbd452bb140d9041a695202903,2736,relocated
+Sprint1,testing-data/person7_qa/UNIT_QA_Fixed_Package/Test_Result.txt,testing-data/person7_qa/Sprint1/master_test_plan/Test_Result.txt,e332544d79be5d06f22addd2731185be7c7bdfd7,69,relocated
+Sprint2,mock-gateway/newman-report.html,testing-data/person7_qa/Sprint2/shared_gateway_evidence/newman-report.html,7e00336b9aa771685eb0ed8c27d85a75b57efa44,273683,copy; source kept
+Sprint2,mock-gateway/postman_collection.json,testing-data/person7_qa/Sprint2/shared_gateway_evidence/postman_collection.json,6cfd2d0fd5b117b5ad8e932d4bd6f12363551336,19729,copy; source kept
+Sprint3,testing-data/person7_qa/Sprint3_Person7_QA (1)/README.md,testing-data/person7_qa/Sprint3/README_Original.md,1fc1512cf40d8cb054c6b292c22c41351ea80b57,1967,relocated
+Sprint3,testing-data/person7_qa/Sprint3_Person7_QA (1)/Test_Result_Sprint3.xlsx,testing-data/person7_qa/Sprint3/Test_Result_Sprint3.xlsx,58652860580a62d6cba0d4e3a452920f118f1437,38893,relocated
+Sprint3,testing-data/person7_qa/Sprint3_Person7_QA (1)/pytest_sprint3_output.txt,testing-data/person7_qa/Sprint3/pytest_sprint3_output.txt,5699f06eeb8847f8724b73c7ab6857496ad6f8d7,15658,relocated
+Sprint3,testing-data/person7_qa/Sprint3_Person7_QA (1)/replay_1000.json,testing-data/person7_qa/Sprint3/replay_1000.json,034a59df71068ff705e25117cde6c58adbc5329c,66202,relocated
+Sprint3,testing-data/person7_qa/Sprint3_Person7_QA (1)/scenario_matrix.json,testing-data/person7_qa/Sprint3/scenario_matrix.json,f78779d894e34891d5467b2249e9b9cba3ac6df3,60322,relocated
+Sprint3,testing-data/person7_qa/Sprint3_Person7_QA (1)/test_sprint3_regression.py,testing-data/person7_qa/Sprint3/test_sprint3_regression.py,6cbf7202149cbbb0abf63a73cae80cae8cf66ec2,3731,relocated
+Sprint4,testing-data/person7_qa/final_qa/02_Test_Data_1000_Audit_Simulation_No_Lunch.csv,testing-data/person7_qa/Sprint4/02_Test_Data_1000_Audit_Simulation_No_Lunch.csv,e3a51be329a11d0f8b51115fefa080951892e164,425378,relocated
+Sprint4,testing-data/person7_qa/final_qa/Bug_Retest_Report.xlsx,testing-data/person7_qa/Sprint4/Bug_Retest_Report.xlsx,f0e642d2f71e40fac0377524f893ce1059b5b8dd,3805,relocated
+Sprint4,testing-data/person7_qa/final_qa/Final_QA_Summary_Report.docx,testing-data/person7_qa/Sprint4/Final_QA_Summary_Report.docx,0fb4a44d8df65516e8d2d51607970c43f1c37061,37284,relocated
+Sprint4,testing-data/person7_qa/final_qa/Final_Test_Execution.txt,testing-data/person7_qa/Sprint4/Final_Test_Execution.txt,6d481340592df1f504adf7da35bd0f74c1eb31fa,64313,relocated
+Sprint4,testing-data/person7_qa/final_qa/Final_Test_Result.xlsx,testing-data/person7_qa/Sprint4/Final_Test_Result.xlsx,5115ea9464d1924f2f2885abf0cc44b59d9edb17,30377,relocated
+Sprint4,testing-data/person7_qa/final_qa/QA_Sign_Off.md,testing-data/person7_qa/Sprint4/QA_Sign_Off.md,a18dbbaa14b42f1ab013908b9ba9b62c5ce6bfdf,1015,relocated
+Sprint4,testing-data/person7_qa/final_qa/README.md,testing-data/person7_qa/Sprint4/README_Original.md,5a76c652684e97ee5c7480d68cc5b2e7b2432355,1189,relocated
+Sprint4,testing-data/person7_qa/final_qa/test_final_regression.py,testing-data/person7_qa/Sprint4/test_final_regression.py,b3a7fcee23708d0b33d1dc555146dd3aa60b84e3,2697,relocated
+Sprint5,testing-data/Manual_Test_Plan.md,testing-data/person7_qa/Sprint5/Manual_Test_Plan.md,c767e4468904e4a9808573e7f0abe908170dbd0d,2062,copy; source kept
+Sprint5,testing-data/Sprint5_Report.md,testing-data/person7_qa/Sprint5/Sprint5_Report.md,f674a051d9cf3dff224e88c71c0c1fcbf31512e6,1613,copy; source kept
+Sprint5,testing-data/Test_Execution_Sprint5.txt,testing-data/person7_qa/Sprint5/Test_Execution_Sprint5.txt,fe715b2c388650f8fe4121ada360f52b24c6b33d,24540,copy; source kept
+Sprint5,testing-data/Test_Result_Sprint5.xlsx,testing-data/person7_qa/Sprint5/Test_Result_Sprint5.xlsx,61dab2a1c1d75b0e73df74acf52118a1343d21f9,22670,copy; source kept
+Sprint5,testing-data/execution_results.csv,testing-data/person7_qa/Sprint5/execution_results.csv,b438a71633bf83ac49cdc5e00cfbf9f8b258d37f,39024,copy; source kept
+Sprint5,testing-data/test_sprint5.py,testing-data/person7_qa/Sprint5/test_sprint5.py,b3b9de2a16afd396e8baa3928a1afbff2abfb1e9,6057,copy; source kept
+Sprint6,testing-data/person7_qa/Sprint6/02_Test_Data_1000_Audit_Simulation_No_Lunch.csv,testing-data/person7_qa/Sprint6/02_Test_Data_1000_Audit_Simulation_No_Lunch.csv,e3a51be329a11d0f8b51115fefa080951892e164,425378,preserved
+Sprint6,testing-data/person7_qa/Sprint6/Bug_Report.csv,testing-data/person7_qa/Sprint6/Bug_Report.csv,9273a0f71b8ca97549ff3e230d856b0e6341b1cb,408,preserved
+Sprint6,testing-data/person7_qa/Sprint6/README.md,testing-data/person7_qa/Sprint6/README_Original.md,3fbc16068e2b78d95b867697cb129d74efcbee13,2822,relocated
+Sprint6,testing-data/person7_qa/Sprint6/RFP_Traceability.csv,testing-data/person7_qa/Sprint6/RFP_Traceability.csv,f9010f0e598bbbd211332bd5bbfc7eefbfa2a1e5,3253,preserved
+Sprint6,testing-data/person7_qa/Sprint6/Retest_Report.csv,testing-data/person7_qa/Sprint6/Retest_Report.csv,5353231de2412fe57e983c23bf010f4e7dcdbc0a,306,preserved
+Sprint6,testing-data/person7_qa/Sprint6/Source_Provenance.txt,testing-data/person7_qa/Sprint6/Source_Provenance.txt,2fc74dd213a87f3136278b6bf0a8e41e7f74cbb2,161,preserved
+Sprint6,testing-data/person7_qa/Sprint6/evidence/8_2_power_calculation.txt,testing-data/person7_qa/Sprint6/evidence/8_2_power_calculation.txt,f3c3cf6683eb57e9ed6a1b2d50b6ea3c1609b505,1164,preserved
+Sprint6,testing-data/person7_qa/Sprint6/evidence/8_3_stable_assignment.txt,testing-data/person7_qa/Sprint6/evidence/8_3_stable_assignment.txt,48cff766e3f9334f157bd135a243e88913d8f6dc,1174,preserved
+Sprint6,testing-data/person7_qa/Sprint6/evidence/backend.txt,testing-data/person7_qa/Sprint6/evidence/backend.txt,b17286afd4715b33df4a7955a4eb11c5f9eae508,340,preserved
+Sprint6,testing-data/person7_qa/Sprint6/evidence/backend.xml,testing-data/person7_qa/Sprint6/evidence/backend.xml,fa8d3611f18b1cbd88dd502aac13837ca8b8a689,30079,preserved
+Sprint6,testing-data/person7_qa/Sprint6/evidence/holdout_suppression.txt,testing-data/person7_qa/Sprint6/evidence/holdout_suppression.txt,8410106df8e9bd2e3b460ae754a6ab9b8aa3edfe,981,preserved
+Sprint6,testing-data/person7_qa/Sprint6/evidence/mock.txt,testing-data/person7_qa/Sprint6/evidence/mock.txt,e7deb59fa415fac9254eaeb576d9340375b1335a,1773,preserved
+Sprint6,testing-data/person7_qa/Sprint6/evidence/reference.txt,testing-data/person7_qa/Sprint6/evidence/reference.txt,158af178d68e826f108ff72f254d2b0313188da6,24540,preserved
+Sprint6,testing-data/person7_qa/Sprint6/evidence/reference_cases.csv,testing-data/person7_qa/Sprint6/evidence/reference_cases.csv,b438a71633bf83ac49cdc5e00cfbf9f8b258d37f,39024,preserved
+Sprint6,testing-data/person7_qa/Sprint6/evidence/replay.txt,testing-data/person7_qa/Sprint6/evidence/replay.txt,8ab128693beefc159a8dd9699d6e84cc6a94608a,64313,preserved
+Sprint6,testing-data/person7_qa/Sprint6/run_all.sh,testing-data/person7_qa/Sprint6/run_all.sh,f47a1b6d03aaae4eaf42fec7a1882b56702035a3,910,preserved
+Sprint6,testing-data/person7_qa/Sprint6/test_data.json,testing-data/person7_qa/Sprint6/test_data.json,14150743e510b569b2b98b3c940568308e1e6d77,107,preserved
+Sprint6,testing-data/person7_qa/Sprint6/test_e2e.py,testing-data/person7_qa/Sprint6/test_e2e.py,a78c7906be93d31944f9e0f6022598e16eefe4b9,2803,preserved
+Sprint6,testing-data/person7_qa/Sprint6/test_final_regression.py,testing-data/person7_qa/Sprint6/test_final_regression.py,b3a7fcee23708d0b33d1dc555146dd3aa60b84e3,2697,preserved
+Sprint6,testing-data/person7_qa/Sprint6/test_reference.py,testing-data/person7_qa/Sprint6/test_reference.py,b3b9de2a16afd396e8baa3928a1afbff2abfb1e9,6057,preserved
+Generated cache,testing-data/person7_qa/Sprint3_Person7_QA (1)/__pycache__/test_sprint3_regression.cpython-314-pytest-9.2.0.pyc,,191f5cc056af9d9971dbd8a216cf3f2690859f49,13747,not migrated; backup retained
+Generated cache,testing-data/person7_qa/UNIT_QA_Fixed_Package/__pycache__/03_test_unit_qa.cpython-314-pytest-9.2.0.pyc,,2048bcfdc212e785672e3bef6444d2f395ea308c,18257,not migrated; backup retained
+Generated cache,testing-data/person7_qa/__pycache__/test_30_scenarios.cpython-314-pytest-9.2.0.pyc,,7c087ec4b1df85a8fae1ed1e26c117b701cab238,4147,not migrated; backup retained

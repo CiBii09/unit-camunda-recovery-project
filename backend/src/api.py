@@ -2,6 +2,7 @@ import json
 import os
 import secrets
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
@@ -456,6 +457,138 @@ def get_help_queue(
     }
 
 
+@app.post("/api/seed-demo")
+def seed_demo_help_queue():
+    """Create isolated, synthetic Help Queue records for frontend demonstrations."""
+    demo_ids = {
+        "DEMO-HELP-QUEUE-NORMAL-001",
+        "DEMO-HELP-QUEUE-NORMAL-002",
+        "DEMO-HELP-QUEUE-OPTOUT-001",
+        "DEMO-HELP-QUEUE-STALE-001",
+        "DEMO-HELP-QUEUE-WORKER-001",
+    }
+
+    existing = help_queue_service.list_tasks(status=None)
+
+    # Seed demo records only when Help Queue is completely empty.
+    if len(existing) > 0:
+        return {
+            "message": "Help Queue already contains records; demo seeding skipped.",
+            "count": len(existing),
+            "tasks": existing,
+        }
+
+    # Preserve existing real tasks.
+    # Only block when a reserved demo event_id belongs to a non-demo task.
+    for public_task in existing:
+        internal = help_queue_service.get_task_internal(public_task["id"])
+
+        if internal is None:
+            raise HTTPException(
+                status_code=409,
+                detail="Unable to verify an existing Help Queue task.",
+            )
+
+        existing_event = internal["event"]
+        existing_event_id = existing_event.get("event_id")
+
+        if (
+            existing_event_id in demo_ids
+            and existing_event.get("demo") is not True
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"Reserved demo event_id already belongs to a non-demo task: "
+                    f"{existing_event_id}"
+                ),
+            )
+
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat()
+    stale_iso = (now - timedelta(seconds=120)).isoformat()
+
+    definitions = [
+        (
+            "DEMO-HELP-QUEUE-NORMAL-001",
+            "STEP_SUBMITTED",
+            "Demo: recent applicant step submitted; staff can test Retry and Cancel.",
+            {"event_time": now_iso, "ingestion_time": now_iso},
+        ),
+        (
+            "DEMO-HELP-QUEUE-NORMAL-002",
+            "STEP_SUBMITTED",
+            "Demo: recent applicant action awaiting staff review; test Retry and Cancel.",
+            {"event_time": now_iso, "ingestion_time": now_iso},
+        ),
+        (
+            "DEMO-HELP-QUEUE-OPTOUT-001",
+            "CONTACT_PREFERENCE_UPDATED",
+            "OPT_OUT_ACTIVE: Demo applicant opted out; retry is prohibited.",
+            {
+                "event_time": now_iso,
+                "ingestion_time": now_iso,
+                "opt_out": True,
+            },
+        ),
+        (
+            "DEMO-HELP-QUEUE-STALE-001",
+            "STEP_SUBMITTED",
+            "STALE_DATA: Demo event is older than the allowed freshness window.",
+            {"event_time": stale_iso, "ingestion_time": now_iso},
+        ),
+        (
+            "DEMO-HELP-QUEUE-WORKER-001",
+            "CAMUNDA_WORKER_FAILURE",
+            "Demo worker failure: inspect worker logs before starting a new process.",
+            {
+                "event_time": now_iso,
+                "ingestion_time": now_iso,
+                "source": "CAMUNDA",
+                "process_instance_key": "DEMO-PROCESS-INSTANCE",
+                "job_key": "DEMO-JOB-001",
+                "task_type": "demo-task",
+                "retries_remaining": 0,
+            },
+        ),
+    ]
+
+    public_tasks = []
+    for event_id, event_type, reason, extra in definitions:
+        event = {
+            "event_id": event_id,
+            "event_type": event_type,
+            "source": extra.get("source", "DEMO"),
+            "bank": "DEMO_BANK",
+            "applicant_key": "DEMO_APPLICANT",
+            "application_id": "DEMO_APPLICATION",
+            "schema_version": "1.0",
+            "sequence": 1,
+            "demo": True,
+            **extra,
+        }
+
+        result = {
+            "status": "SAFE_HOLD",
+            "reason": reason,
+            "data_updated_at": now_iso,
+        }
+
+        task_created_at = stale_iso if event_id == "DEMO-HELP-QUEUE-STALE-001" else now_iso
+        task = help_queue_service.create_task(
+            event,
+            result,
+            created_at=task_created_at,
+        )
+        public_tasks.append(task)
+
+    return {
+        "message": "Demo Help Queue records are ready.",
+        "count": len(public_tasks),
+        "tasks": public_tasks,
+    }
+
+
 @app.post("/api/camunda/dead-letter", status_code=201)
 def create_camunda_dead_letter(request: CamundaDeadLetterRequest):
     """Persist an exhausted Camunda worker job as an operator-owned queue task."""
@@ -497,6 +630,11 @@ def resolve_help_queue_task(
     """
 
     def retry_handler(original_event):
+        if original_event.get("demo") is True:
+            raise ValueError(
+                "Demo Help Queue tasks cannot be retried; use them only to verify the UI."
+            )
+
         if original_event.get("event_type") == "CAMUNDA_WORKER_FAILURE":
             raise ValueError(
                 "Camunda worker failures must be retried by starting a new process "

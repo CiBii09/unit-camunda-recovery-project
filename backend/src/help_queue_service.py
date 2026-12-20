@@ -108,7 +108,7 @@ class HelpQueueService:
 
         return record.get("updated_at")
 
-    def create_task(self, event, result):
+    def create_task(self, event, result, created_at=None):
         """
         Create one OPEN task for a SAFE_HOLD event.
 
@@ -133,6 +133,18 @@ class HelpQueueService:
             raise ValueError("event_type is required")
 
         now = utc_now()
+        task_created_at = now if created_at is None else created_at
+        if not isinstance(task_created_at, str):
+            raise ValueError("created_at must be an ISO timestamp string")
+        try:
+            parsed_created_at = datetime.fromisoformat(
+                task_created_at.replace("Z", "+00:00")
+            )
+        except ValueError as exc:
+            raise ValueError("created_at must be a valid ISO timestamp") from exc
+        if parsed_created_at.tzinfo is None:
+            raise ValueError("created_at must include a timezone")
+
         task_id = str(uuid.uuid4())
         opaque_ref = "REF-" + uuid.uuid4().hex[:12].upper()
 
@@ -168,7 +180,7 @@ class HelpQueueService:
                     event_type,
                     reason,
                     data_updated_at,
-                    now,
+                    task_created_at,
                     now,
                 ),
             )

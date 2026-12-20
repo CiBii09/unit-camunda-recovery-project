@@ -1,0 +1,23 @@
+TEST 1 - Tat dinh: cung applicant_key -> cung bucket/nhom
+  PASS
+TEST 2 - Nhieu ho so cua cung mot nguoi -> cung nhom, giu index application dau tien
+  PASS (nhom = CONTROL, index = APP-1, so dong = 1)
+TEST 3 - Chay lai (idempotent) khong doi ket qua, khong them dong
+  PASS
+TEST 4 - Doi secret/cau hinh hash sau khi da chia: bang dang ky van giu nhom cu (chong nhay nhom)
+  PASS
+TEST 5 - Nguoi khong du dieu kien khong duoc chia nhom
+  PASS
+TEST 6 - Dua luong: 50 luong cung chia nhom cho 1 nguoi -> dung 1 dong, 1 nhom
+  PASS (so dong = 1, nhom = {'CONTROL'})
+TEST 7 - Can bang 100.000 applicant_key gia lap + kiem tra lech ty le (SRM, chi-square)
+  Treatment = 49767, Control = 50233, chi2 = 2.172, p = 0.141
+  PASS (p > 0,001: khong co dau hieu lech ty le)
+TEST 8 - Co mau 2.400 nguoi (quy mo pilot): chenh lech giua hai nhom
+  Treatment = 1171, Control = 1229  (chenh lech 58 nguoi; do ngau nhien don gian, khong chia dung 1200/1200)
+TEST 9 - Cong dispatch: Control khong bao gio duoc gui nhac nho thu nghiem
+  PASS (nguoi chua chia nhom cung bi chan)
+TEST 10 - Ket qua 14 ngay: bien cua cua so
+  PASS (dung 14 ngay tinh; qua 1 giay thi khong tinh)
+
+=> TAT CA TEST DAT

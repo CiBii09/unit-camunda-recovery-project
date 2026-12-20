@@ -1,3 +1,0 @@
-﻿ID,Run,Status,Reason,Next test
-QA-S6-001,Current source rerun,FAIL / reproduced,No Dev fix verified,"After fix: run test_MOCK07, verify send blocked while kill active, then rerun all mock tests"
-QA-S6-001,Post-fix retest,NOT RUN,No fixed version supplied,"Record commit, actual results and evidence"

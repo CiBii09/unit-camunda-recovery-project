@@ -1,2 +1,0 @@
-﻿ID,Title,Severity proposed,Priority proposed,Status,Steps,Expected,Actual,Evidence,Owner proposed
-QA-S6-001,Mock queue resumes while kill switch active,Major,High,OPEN / reproduced,Reset; enable kill switch; request queue resume; GET safety/status,queuePaused remains true (backend safety invariant),killSwitchActive=true; queuePaused=false,evidence/mock.txt; test_MOCK07,Integration / Mock Gateway Dev

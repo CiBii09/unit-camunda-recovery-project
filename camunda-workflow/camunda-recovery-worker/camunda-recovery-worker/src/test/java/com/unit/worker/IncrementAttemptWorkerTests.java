@@ -20,12 +20,11 @@ class IncrementAttemptWorkerTests {
     void incrementsOnlyTheOpaqueAttemptNumber() {
         IdempotencyStore store = mock(IdempotencyStore.class);
         WorkerRetryPolicy retryPolicy = new WorkerRetryPolicy(
-                3, Duration.ofSeconds(2), Duration.ofSeconds(30));
-        DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
-        when(store.claim(eq("700:increment_attempt:0"), anyString()))
+                3, Duration.ofSeconds(5), Duration.ofSeconds(30));
+        when(store.claim(eq("700:increment-attempt-task:0"), anyString()))
                 .thenReturn(IdempotencyStore.ClaimResult.CLAIMED);
 
-        IncrementAttemptWorker worker = new IncrementAttemptWorker(store, retryPolicy, deadLetterClient);
+        IncrementAttemptWorker worker = new IncrementAttemptWorker(store, retryPolicy);
         JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
         ActivatedJob job = mock(ActivatedJob.class);
         when(job.getKey()).thenReturn(51L);
@@ -38,7 +37,7 @@ class IncrementAttemptWorkerTests {
         worker.handleJob(client, job);
 
         verify(store).markCompleted(
-                eq("700:increment_attempt:0"),
+                eq("700:increment-attempt-task:0"),
                 anyString(),
                 eq(Map.of("attemptNumber", 1L)));
         verify(client.newCompleteCommand(51L)).variables(Map.of("attemptNumber", 1L));

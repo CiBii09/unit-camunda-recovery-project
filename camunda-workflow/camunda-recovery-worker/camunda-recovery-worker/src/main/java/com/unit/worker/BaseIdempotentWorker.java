@@ -5,6 +5,7 @@ import io.camunda.zeebe.client.api.worker.JobClient;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -13,15 +14,12 @@ public abstract class BaseIdempotentWorker {
 
     private final IdempotencyStore idempotencyStore;
     private final WorkerRetryPolicy retryPolicy;
-    private final DeadLetterClient deadLetterClient;
 
     protected BaseIdempotentWorker(
             IdempotencyStore idempotencyStore,
-            WorkerRetryPolicy retryPolicy,
-            DeadLetterClient deadLetterClient) {
+            WorkerRetryPolicy retryPolicy) {
         this.idempotencyStore = idempotencyStore;
         this.retryPolicy = retryPolicy;
-        this.deadLetterClient = deadLetterClient;
     }
 
     public final void handleJob(JobClient client, ActivatedJob job) {
@@ -38,19 +36,32 @@ public abstract class BaseIdempotentWorker {
             IdempotencyStore.ClaimResult claim = idempotencyStore.claim(idempotencyKey, claimToken);
             if (claim == IdempotencyStore.ClaimResult.COMPLETED) {
                 log.info("Bỏ qua Job đã xử lý [JobKey: {}, IdempotencyKey: {}]", jobKey, idempotencyKey);
-                completeJob(client, jobKey, idempotencyStore.getCompletionVariables(idempotencyKey));
+                Map<String, Object> completionVariables =
+                        idempotencyStore.getCompletionVariables(idempotencyKey);
+                try {
+                    reportFinalStatus(
+                            job, idempotencyKey, mergeVariables(job, completionVariables));
+                } catch (Exception e) {
+                    log.error("Không thể đồng bộ trạng thái Backend cho Job đã hoàn tất "
+                                    + "[JobKey: {}, IdempotencyKey: {}, ErrorType: {}]",
+                            jobKey, idempotencyKey, e.getClass().getSimpleName());
+                    failJob(client, job, safeErrorMessage(e), true);
+                    return;
+                }
+                completeJob(client, jobKey, completionVariables);
                 return;
             }
             if (claim == IdempotencyStore.ClaimResult.IN_PROGRESS) {
-                log.info("Job cùng IdempotencyKey đang được xử lý [JobKey: {}, IdempotencyKey: {}]",
-                        jobKey, idempotencyKey);
+                log.info("Job cùng idempotency key đang được xử lý [IdempotencyKey: {}]",
+                        idempotencyKey);
                 failJob(client, job,
                         "An operation with this idempotency key is already in progress", true);
                 return;
             }
         } catch (Exception e) {
-            log.error("Không thể nhận quyền xử lý Job [JobKey: {}]", jobKey, e);
-            failJob(client, job, e.getMessage(), !(e instanceof IllegalArgumentException));
+            log.error("Không thể nhận quyền xử lý Job [JobKey: {}, ErrorType: {}]",
+                    jobKey, e.getClass().getSimpleName());
+            failJob(client, job, safeErrorMessage(e), !(e instanceof IllegalArgumentException));
             return;
         }
 
@@ -67,41 +78,50 @@ public abstract class BaseIdempotentWorker {
                 idempotencyStore.release(idempotencyKey, claimToken);
             } catch (Exception releaseError) {
                 log.error("Không thể nhả claim idempotency trước retry "
-                        + "[JobKey: {}, IdempotencyKey: {}]", jobKey, idempotencyKey, releaseError);
+                        + "[JobKey: {}, IdempotencyKey: {}, ErrorType: {}]",
+                        jobKey, idempotencyKey, releaseError.getClass().getSimpleName());
             }
             failJob(client, job, e.getMessage(), true);
             return;
         } catch (UncertainSideEffectException e) {
             log.error("Tác động bên ngoài chưa xác định; giữ claim để tránh gửi trùng "
                     + "[JobKey: {}, IdempotencyKey: {}]", jobKey, idempotencyKey);
-            failJob(client, job, e.getMessage(), true);
+            boolean incidentCreated = failJob(client, job, e.getMessage(), true);
+            if (incidentCreated && retryPolicy.retriesAfterFailure(job.getRetries()) == 0) {
+                try {
+                    idempotencyStore.release(idempotencyKey, claimToken);
+                } catch (Exception releaseError) {
+                    log.error("Không thể nhả claim khi chuyển job thành Incident "
+                                    + "[JobKey: {}, IdempotencyKey: {}, ErrorType: {}]",
+                            jobKey, idempotencyKey, releaseError.getClass().getSimpleName());
+                }
+            }
             return;
         } catch (Exception e) {
             log.error("Lỗi nghiệp vụ khi xử lý Job [JobKey: {}, IdempotencyKey: {}]",
                     jobKey, idempotencyKey);
-            failJob(client, job, "Worker could not process the job", false);
+            failJob(client, job, safeErrorMessage(e), false);
             return;
         }
 
-        if (result.markIdempotencyCompleted()) {
-            try {
-                idempotencyStore.markCompleted(
-                        idempotencyKey, claimToken, result.processVariables());
-            } catch (Exception e) {
-                log.error("Nghiệp vụ đã chạy nhưng không lưu được trạng thái idempotency "
-                        + "[JobKey: {}, IdempotencyKey: {}]", jobKey, idempotencyKey, e);
-                failJob(client, job, e.getMessage(), true);
-                return;
-            }
-        } else {
-            try {
-                idempotencyStore.release(idempotencyKey, claimToken);
-            } catch (Exception e) {
-                log.error("Không thể nhả claim idempotency cho Safe Hold "
-                        + "[JobKey: {}, IdempotencyKey: {}]", jobKey, idempotencyKey, e);
-                failJob(client, job, e.getMessage(), true);
-                return;
-            }
+        try {
+            idempotencyStore.markCompleted(
+                    idempotencyKey, claimToken, result.processVariables());
+        } catch (Exception e) {
+            log.error("Nghiệp vụ đã chạy nhưng không lưu được trạng thái idempotency "
+                    + "[JobKey: {}, IdempotencyKey: {}, ErrorType: {}]",
+                    jobKey, idempotencyKey, e.getClass().getSimpleName());
+            failJob(client, job, safeErrorMessage(e), true);
+            return;
+        }
+
+        try {
+            reportFinalStatus(job, idempotencyKey, mergeVariables(job, result.processVariables()));
+        } catch (Exception e) {
+            log.error("Không thể đồng bộ trạng thái Backend [JobKey: {}, IdempotencyKey: {}, ErrorType: {}]",
+                    jobKey, idempotencyKey, e.getClass().getSimpleName());
+            failJob(client, job, safeErrorMessage(e), true);
+            return;
         }
 
         completeJob(client, jobKey, result.processVariables());
@@ -112,11 +132,16 @@ public abstract class BaseIdempotentWorker {
         if (!(attemptNumber instanceof Number)) {
             throw new IllegalArgumentException("Required numeric variable 'attemptNumber' is missing");
         }
-        String elementId = job.getElementId();
-        if (elementId == null || elementId.isBlank()) {
-            throw new IllegalArgumentException("Zeebe job element id is missing");
+        String taskType = job.getType();
+        if (taskType == null || taskType.isBlank()) {
+            throw new IllegalArgumentException("Zeebe job task type is missing");
         }
-        return job.getProcessInstanceKey() + ":" + elementId + ":" + ((Number) attemptNumber).longValue();
+        long processInstanceKey = job.getProcessInstanceKey();
+        long attempt = ((Number) attemptNumber).longValue();
+        if (processInstanceKey <= 0 || attempt < 0) {
+            throw new IllegalArgumentException("Process instance key and attempt number must be valid");
+        }
+        return processInstanceKey + ":" + taskType + ":" + attempt;
     }
 
     protected final void markSideEffectStarted(String idempotencyKey, String claimToken) {
@@ -134,29 +159,23 @@ public abstract class BaseIdempotentWorker {
             log.info("Hoàn thành Job [JobKey: {}]", jobKey);
         } catch (Exception e) {
             log.error("Không thể gửi lệnh Complete tới Zeebe [JobKey: {}]. Job sẽ được xử lý lại an toàn.",
-                    jobKey, e);
+                    jobKey);
         }
     }
 
-    private void failJob(JobClient client, ActivatedJob job, String message, boolean retryable) {
+    private boolean failJob(JobClient client, ActivatedJob job, String message, boolean retryable) {
         int retries = retryable ? retryPolicy.retriesAfterFailure(job.getRetries()) : 0;
         Duration backoff = retryPolicy.backoffFor(job.getRetries());
-        String errorMessage = message == null ? "Worker could not process the job" : message;
+        String errorMessage = message == null || message.isBlank()
+                ? "Worker could not process the job"
+                : message;
 
-        if (retries == 0) {
-            log.error("Worker failure routed to Staff Help Queue [JobKey: {}, Type: {}, Error: {}]",
-                    job.getKey(), job.getType(), errorMessage);
-            try {
-                Map<String, Object> variables = deadLetterClient.createTask(job);
-                completeJob(client, job.getKey(), variables);
-                return;
-            } catch (Exception e) {
-                log.error("Could not persist dead-letter task; leaving a Zeebe incident for operator recovery "
-                        + "[JobKey: {}]", job.getKey(), e);
-            }
-        } else {
+        if (retries > 0) {
             log.warn("Failing Job with retries remaining [JobKey: {}, Type: {}, Retries: {}, Backoff: {}]",
                     job.getKey(), job.getType(), retries, backoff);
+        } else {
+            log.error("Retries exhausted; Zeebe will create an incident [JobKey: {}, Type: {}, Error: {}]",
+                    job.getKey(), job.getType(), errorMessage);
         }
 
         try {
@@ -167,9 +186,52 @@ public abstract class BaseIdempotentWorker {
                 command.retryBackoff(backoff);
             }
             command.send().join();
+            if (retries == 0) {
+                try {
+                    reportIncidentStatus(
+                            job,
+                            getIdempotencyKey(job),
+                            "FAILED",
+                            errorMessage,
+                            job.getVariablesAsMap());
+                } catch (Exception e) {
+                    log.error("Không thể đồng bộ trạng thái Incident với Backend "
+                                    + "[JobKey: {}, ErrorType: {}]",
+                            job.getKey(), e.getClass().getSimpleName());
+                }
+            }
+            return true;
         } catch (Exception e) {
-            log.error("Không thể gửi lệnh Fail tới Zeebe [JobKey: {}]", job.getKey(), e);
+            log.error("Không thể gửi lệnh Fail tới Zeebe [JobKey: {}, ErrorType: {}]",
+                    job.getKey(), e.getClass().getSimpleName());
+            return false;
         }
+    }
+
+    private static String safeErrorMessage(Exception error) {
+        return "Worker failure (" + error.getClass().getSimpleName() + ")";
+    }
+
+    private static Map<String, Object> mergeVariables(
+            ActivatedJob job, Map<String, Object> completionVariables) {
+        Map<String, Object> jobVariables = job.getVariablesAsMap();
+        Map<String, Object> variables = new LinkedHashMap<>(
+                jobVariables == null ? Map.of() : jobVariables);
+        variables.putAll(completionVariables);
+        return variables;
+    }
+
+    protected void reportFinalStatus(
+            ActivatedJob job, String idempotencyKey, Map<String, Object> variables)
+            throws Exception {
+    }
+
+    protected void reportIncidentStatus(
+            ActivatedJob job,
+            String idempotencyKey,
+            String status,
+            String reason,
+            Map<String, Object> variables) throws Exception {
     }
 
     protected abstract WorkerResult executeBusinessLogic(

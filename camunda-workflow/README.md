@@ -12,13 +12,15 @@ This directory contains the versioned Camunda 8/Zeebe models and worker implemen
 
 `tests/` stores model validation and end-to-end verification data.
 
-## Worker retry, lock, and dead-letter behavior
+## Worker retry, idempotency, and incident behavior
 
-The dispatch worker lock is 300,000 ms (5 minutes). Its HTTP calls have 2-second connect and 15-second read timeouts, so the lock leaves room for the complete safety-check, suppression, contact lookup, and gateway sequence.
+The dispatch worker lock is 300,000 ms (5 minutes). Each HTTP call has a 2-second connect timeout and a 15-second read timeout. The dispatch path makes at most ten sequential HTTP calls (170 seconds at the per-call timeout ceiling), leaving time for local processing before the Zeebe lock expires.
 
-Failures known to occur before the SMS request (suppression/contact lookup errors or a gateway connection failure before connection) release the claim and can be retried, up to three retries with exponential backoff starting at 2 seconds and capped at 30 seconds. Missing or invalid business data is not retried. Once the gateway request may have been sent, its claim is made non-expiring; ambiguous timeouts are never re-sent automatically. When retries are exhausted or a permanent error occurs, the worker creates an idempotent `CAMUNDA_WORKER_FAILURE` record through `POST /api/camunda/dead-letter`, then completes the Zeebe job with `status=DEAD_LETTER`. The BPMN opens a Staff Help Queue User Task. The backend queue response contains no applicant variables; staff should inspect worker logs using the job and process keys. Queue submission failures are surfaced as Zeebe incidents for operator recovery rather than silently dropping the task.
+The idempotency key is `processInstanceKey:taskType:attemptNumber`. A completed duplicate replays its saved process variables and completes without running the gateway call. A duplicate whose claim is still processing is failed with backoff and cannot call the gateway; after the owner completes, the redelivery replays that result. Safe transient failures release their claim and retry with 5, 15, and 30-second backoffs. Safety and suppression outcomes complete with `status=SAFE_HOLD` or `status=SUPPRESSED`, matching the DMN input. An ambiguous gateway outcome retains its claim during automatic retries to prevent a duplicate send. At the resulting Incident, the claim is released so an operator can retry only after reconciling the gateway outcome.
 
-Dead-letter queue tasks are resolved by staff review and cancellation. The UI intentionally does not retry a completed Camunda job; after correcting the cause, staff must start a new process. Existing `SAFE_HOLD` tasks retain their operator-controlled review/resume flow.
+When transient retries are exhausted, or a permanent worker failure occurs, the worker sends `failCommand` with zero retries and a reason-safe message. Zeebe creates an Incident in Operate; operators inspect the cause, reconcile any uncertain gateway outcome, then use Operate Retry after it is safe to resume. The worker does not complete the job into the Staff Help Queue on retry exhaustion.
+
+Existing Help Queue records remain resolved by staff review and cancellation. The UI does not retry a completed Camunda job; after correcting its cause, staff must start a new process. Existing `SAFE_HOLD` tasks retain their operator-controlled review/resume flow.
 
 ## Local configuration and startup
 
@@ -29,9 +31,9 @@ Copy-Item camunda-workflow\.env.example camunda-workflow\.env
 docker compose --env-file camunda-workflow\.env -f camunda-workflow\docker-compose.yaml up -d
 ```
 
-The Compose file starts Zeebe, Operate, Tasklist, MySQL, and Elasticsearch; it does not start the backend API or worker. Start the backend on port 8080, then run the worker from its Gradle project directory. Configure `WORKER_API_TOKEN` and the `CUSTOMER_CONTACT_API_*` variables for the backend. Set the same `WORKER_API_TOKEN` plus the `WORKER_*` and `SPRING_DATASOURCE_*` variables in the worker's shell. The customer contact provider must expose `GET /api/v1/sms-payload?customerRefId=...&applicationId=...` and return `phoneNumber` and `messageContent`; both its base URL and bearer token are required. The default worker gateway is `localhost:26500`.
+The Compose file starts Zeebe, Operate, Tasklist, MySQL, and Elasticsearch; it does not start the backend API or worker. Start the backend on port 8080, then run the worker from its Gradle project directory; the worker's internal HTTP API listens on port 8083 so it cannot collide with the backend. Backend-facing worker clients default to `http://localhost:8080`; override them with `WORKER_BACKEND_BASE_URL` or their specific `WORKER_*_BASE_URL` variables when needed. Configure `WORKER_API_TOKEN` and the `CUSTOMER_CONTACT_API_*` variables for the backend, then set the same `WORKER_API_TOKEN` plus the `WORKER_*` and `SPRING_DATASOURCE_*` variables in the worker's shell. The backend uses `CAMUNDA_WORKER_INTERNAL_URL` (default `http://localhost:8083`) to relay accepted stop events to the worker. The customer contact provider must expose `GET /api/v1/sms-payload?customerRefId=...&applicationId=...` and return `phoneNumber` and `messageContent`; both its base URL and bearer token are required. The default worker gateway is `localhost:26500`.
 
-The tracked 1,000-job test is a mock-worker simulation, not a live Zeebe throughput test. Run it with the unit tests before deployment. The unit tests validate timer expressions without waiting for real durations. For a live deployment, verify a sent process follows the reminder schedule, a suppressed process ends, and an exhausted job appears in `/api/help-queue` and opens the Staff Help Queue User Task.
+The tracked 1,000-job test is a mock-worker simulation, not a live Zeebe throughput test. Run it with the unit tests before deployment. The unit tests validate timer expressions without waiting for real durations. For a live deployment, verify a sent process follows the reminder schedule, a suppressed process ends, and a job with exhausted retries appears as an Incident in Operate.
 
 ## Safety gate and process variables
 
@@ -41,7 +43,11 @@ Immediately before sending, the worker calls authenticated `POST /api/v1/camunda
 
 Configure `WORKER_SAFETY_CONTROLS_BASE_URL` to the backend origin (default `http://localhost:8080`) and `WORKER_SMS_GATEWAY_BASE_URL` to the mock/approved gateway (default `http://localhost:4500`). An active Kill-Switch also forces Queue Pause. Resetting the Kill-Switch does not automatically unpause the queue or release a held process; an operator must resume the queue and complete the Tasklist review after verifying the system is safe.
 
-The worker idempotency key is `processInstanceKey:elementId:attemptNumber`, never the Zeebe job key. It stores only process-safe completion variables. A redelivered completed job replays the saved `status`. Before an external SMS call, the claim is made non-expiring; if the gateway times out ambiguously, redelivery is held for retry/dead-letter handling instead of sending again. A failure before the gateway call releases the claim and can be retried.
+The worker stores only process-safe completion variables and opaque identifiers; phone numbers and SMS content remain outside Zeebe and worker logs. Before an external SMS call, the claim is made non-expiring during automatic retries. If the gateway times out ambiguously, the worker will not resend automatically; the claim is released only after Zeebe has recorded an Incident, so an operator can retry after reconciling the outcome.
+
+Every dispatch outcome is posted idempotently to `POST /api/v1/camunda/status` with the process instance key, opaque application ID, standardized idempotency key, campaign attempt, and final status. The backend persists the latest status in `CAMUNDA_DELIVERY_STATUS_DB_PATH` (default `backend/data/camunda_delivery_status.db`) and exposes it through `GET /api/v1/camunda/status`; the Dashboard and Staff Help Queue use this read-only status mirror. The callback shares `WORKER_API_TOKEN`. A callback outage causes the Zeebe job to retry without resending an already completed SMS.
+
+Accepted terminal/customer-response events and explicit contact opt-outs are recorded in the backend stop outbox and relayed through the worker's authenticated `/internal/camunda/stop` endpoint. The `RecoveryStopRequested` message correlates on `applicationId`, which is required at process start; its interrupting event subprocess cancels active timers and ends the recovery process. Replayed accepted stop events are also relayed, and duplicate message IDs are based on the backend event ID. If relay delivery fails, event intake returns `503` and a subsequent bank-event redelivery retries pending messages.
 
 ## Local verification
 

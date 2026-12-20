@@ -6,10 +6,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
+import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -36,13 +38,14 @@ class BaseIdempotentWorkerTests {
         ActivatedJob job = activatedJob(jobKey);
         ActivatedJob redelivery = activatedJob(jobKey + 1);
         CountingWorker worker = new CountingWorker(
-                idempotencyStore, retryPolicy, mock(DeadLetterClient.class),
+                idempotencyStore, retryPolicy,
                 "test:" + UUID.randomUUID(), false);
 
         worker.handleJob(client, job);
         worker.handleJob(client, redelivery);
 
         assertEquals(1, worker.executionCount());
+        assertEquals(2, worker.statusReportCount());
         verify(client).newCompleteCommand(jobKey);
         verify(client).newCompleteCommand(jobKey + 1);
         verify(client.newCompleteCommand(jobKey), times(1))
@@ -57,7 +60,7 @@ class BaseIdempotentWorkerTests {
         JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
         ActivatedJob job = activatedJob(jobKey);
         CountingWorker worker = new CountingWorker(
-                idempotencyStore, retryPolicy, mock(DeadLetterClient.class),
+                idempotencyStore, retryPolicy,
                 "test:" + UUID.randomUUID(), true);
 
         worker.handleJob(client, job);
@@ -68,12 +71,33 @@ class BaseIdempotentWorkerTests {
     }
 
     @Test
+    void exhaustedUncertainFailureReleasesClaimForOperatorRetryAfterReconciliation() {
+        long jobKey = 225L;
+        IdempotencyStore store = mock(IdempotencyStore.class);
+        JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
+        ActivatedJob job = activatedJob(jobKey);
+        when(job.getRetries()).thenReturn(0);
+        String idempotencyKey = "test:" + UUID.randomUUID();
+        when(store.claim(eq(idempotencyKey), org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(IdempotencyStore.ClaimResult.CLAIMED);
+        CountingWorker worker = new CountingWorker(
+                store, retryPolicy, idempotencyKey, true);
+
+        worker.handleJob(client, job);
+
+        assertEquals(1, worker.executionCount());
+        verify(store).release(eq(idempotencyKey), org.mockito.ArgumentMatchers.anyString());
+        verify(client.newFailCommand(jobKey).retries(0))
+                .errorMessage("Simulated timeout after side effect");
+    }
+
+    @Test
     void safeFailureReleasesClaimSoZeebeRetryCanRunBusinessLogic() {
         long jobKey = 303L;
         JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
         ActivatedJob job = activatedJob(jobKey);
         SafeRetryWorker worker = new SafeRetryWorker(
-                idempotencyStore, retryPolicy, mock(DeadLetterClient.class),
+                idempotencyStore, retryPolicy,
                 "test:" + UUID.randomUUID());
 
         worker.handleJob(client, job);
@@ -81,22 +105,42 @@ class BaseIdempotentWorkerTests {
 
         assertEquals(2, worker.executionCount());
         verify(client, times(1)).newFailCommand(jobKey);
+        verify(client.newFailCommand(jobKey)
+                .retries(2)
+                .errorMessage("Failure before side effect"))
+                .retryBackoff(Duration.ofSeconds(5));
         verify(client, times(1)).newCompleteCommand(jobKey);
     }
 
     @Test
-    void safeHoldReleasesClaimSoOperatorResumeCanRunBusinessLogicAgain() {
+    void exhaustedRetryFailsJobWithZeroRetriesAndCreatesIncidentInsteadOfCompleting() {
+        long jobKey = 350L;
+        JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
+        ActivatedJob job = activatedJob(jobKey);
+        when(job.getRetries()).thenReturn(0);
+        SafeRetryWorker worker = new SafeRetryWorker(
+                idempotencyStore, retryPolicy, "test:" + UUID.randomUUID());
+
+        worker.handleJob(client, job);
+
+        verify(client.newFailCommand(jobKey).retries(0))
+                .errorMessage("Failure before side effect");
+        verify(client, org.mockito.Mockito.never()).newCompleteCommand(jobKey);
+    }
+
+    @Test
+    void completedSafeHoldIsReplayedWithoutReprocessing() {
         long jobKey = 404L;
         JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
         ActivatedJob job = activatedJob(jobKey);
         SafeHoldThenSendWorker worker = new SafeHoldThenSendWorker(
-                idempotencyStore, retryPolicy, mock(DeadLetterClient.class),
+                idempotencyStore, retryPolicy,
                 "test:" + UUID.randomUUID());
 
         worker.handleJob(client, job);
         worker.handleJob(client, job);
 
-        assertEquals(2, worker.executionCount());
+        assertEquals(1, worker.executionCount());
         verify(client, times(2)).newCompleteCommand(jobKey);
         verify(client, org.mockito.Mockito.never()).newFailCommand(jobKey);
     }
@@ -114,14 +158,14 @@ class BaseIdempotentWorkerTests {
         private final String idempotencyKey;
         private final boolean failAfterSideEffect;
         private final AtomicInteger executionCount = new AtomicInteger();
+        private final AtomicInteger statusReportCount = new AtomicInteger();
 
         private CountingWorker(
                 IdempotencyStore idempotencyStore,
                 WorkerRetryPolicy retryPolicy,
-                DeadLetterClient deadLetterClient,
                 String idempotencyKey,
                 boolean failAfterSideEffect) {
-            super(idempotencyStore, retryPolicy, deadLetterClient);
+            super(idempotencyStore, retryPolicy);
             this.idempotencyKey = idempotencyKey;
             this.failAfterSideEffect = failAfterSideEffect;
         }
@@ -143,8 +187,19 @@ class BaseIdempotentWorkerTests {
                     "status", "TEST_COMPLETED"));
         }
 
+        @Override
+        protected void reportFinalStatus(
+                ActivatedJob job, String idempotencyKey,
+                java.util.Map<String, Object> variables) {
+            statusReportCount.incrementAndGet();
+        }
+
         private int executionCount() {
             return executionCount.get();
+        }
+
+        private int statusReportCount() {
+            return statusReportCount.get();
         }
     }
 
@@ -156,9 +211,8 @@ class BaseIdempotentWorkerTests {
         private SafeRetryWorker(
                 IdempotencyStore idempotencyStore,
                 WorkerRetryPolicy retryPolicy,
-                DeadLetterClient deadLetterClient,
                 String idempotencyKey) {
-            super(idempotencyStore, retryPolicy, deadLetterClient);
+            super(idempotencyStore, retryPolicy);
             this.idempotencyKey = idempotencyKey;
         }
 
@@ -189,9 +243,8 @@ class BaseIdempotentWorkerTests {
         private SafeHoldThenSendWorker(
                 IdempotencyStore idempotencyStore,
                 WorkerRetryPolicy retryPolicy,
-                DeadLetterClient deadLetterClient,
                 String idempotencyKey) {
-            super(idempotencyStore, retryPolicy, deadLetterClient);
+            super(idempotencyStore, retryPolicy);
             this.idempotencyKey = idempotencyKey;
         }
 

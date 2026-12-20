@@ -14,7 +14,7 @@ public class WorkerRetryPolicy {
 
     public WorkerRetryPolicy(
             @Value("${worker.retry.max-retries:3}") int maxRetries,
-            @Value("${worker.retry.initial-backoff:2s}") Duration initialBackoff,
+            @Value("${worker.retry.initial-backoff:5s}") Duration initialBackoff,
             @Value("${worker.retry.max-backoff:30s}") Duration maxBackoff) {
         if (maxRetries < 1) {
             throw new IllegalArgumentException("worker.retry.max-retries must be at least 1");
@@ -35,7 +35,7 @@ public class WorkerRetryPolicy {
         if (retriesRemaining <= 0) {
             return 0;
         }
-        return Math.min(retriesRemaining - 1, maxRetries);
+        return retriesRemaining - 1;
     }
 
     Duration backoffFor(int retriesRemaining) {
@@ -44,13 +44,16 @@ public class WorkerRetryPolicy {
         }
 
         int backoffStep = maxRetries - Math.min(retriesRemaining, maxRetries);
-        Duration backoff = initialBackoff;
-        for (int step = 0; step < backoffStep; step++) {
+        if (backoffStep == 0) {
+            return initialBackoff;
+        }
+        Duration backoff = initialBackoff.multipliedBy(3);
+        for (int step = 1; step < backoffStep; step++) {
             backoff = backoff.multipliedBy(2);
             if (backoff.compareTo(maxBackoff) >= 0) {
                 return maxBackoff;
             }
         }
-        return backoff;
+        return backoff.compareTo(maxBackoff) > 0 ? maxBackoff : backoff;
     }
 }

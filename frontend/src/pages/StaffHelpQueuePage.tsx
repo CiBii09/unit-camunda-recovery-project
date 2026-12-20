@@ -49,6 +49,18 @@ interface HelpQueueTask {
   resolution_note?: string;
 }
 
+interface CamundaDeliveryStatus {
+  idempotencyKey: string;
+  processInstanceKey: number;
+  applicationId: string;
+  attemptNumber: number;
+  status: string;
+  blockReason?: string | null;
+  gatewayStatus?: string | null;
+  deliveryStatus?: string | null;
+  updatedAt: string;
+}
+
 interface FeedbackBanner {
   type: 'success' | 'error';
   message: string;
@@ -63,6 +75,7 @@ export const StaffHelpQueuePage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<QueueFilterStatus>('OPEN');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [tasks, setTasks] = useState<HelpQueueTask[]>([]);
+  const [deliveryStatuses, setDeliveryStatuses] = useState<CamundaDeliveryStatus[]>([]);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -143,13 +156,22 @@ export const StaffHelpQueuePage: React.FC = () => {
   const fetchTasks = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${API_BASE}/api/help-queue?status=${statusFilter}`);
+      const [response, statusResponse] = await Promise.all([
+        fetch(`${API_BASE}/api/help-queue?status=${statusFilter}`),
+        fetch(`${API_BASE}/api/v1/camunda/status?limit=8`).catch(() => null),
+      ]);
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
       const data = await response.json();
       const list: HelpQueueTask[] = Array.isArray(data?.tasks) ? data.tasks : [];
       setTasks(list);
+      if (statusResponse?.ok) {
+        const statusData = await statusResponse.json();
+        setDeliveryStatuses(
+          Array.isArray(statusData?.statuses) ? statusData.statuses : []
+        );
+      }
 
       if (list.length > 0) {
         setSelectedTaskId((prev) => {
@@ -171,6 +193,11 @@ export const StaffHelpQueuePage: React.FC = () => {
 
   useEffect(() => {
     fetchTasks();
+  }, [fetchTasks]);
+
+  useEffect(() => {
+    const interval = window.setInterval(fetchTasks, 15000);
+    return () => window.clearInterval(interval);
   }, [fetchTasks]);
 
   const filteredTasks = useMemo(() => {
@@ -314,6 +341,49 @@ export const StaffHelpQueuePage: React.FC = () => {
           </button>
         </div>
       )}
+
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div className="flex justify-between items-center">
+          <div>
+            <h3 className="font-bold text-slate-800 text-sm">Latest Camunda Dispatch Outcomes</h3>
+            <p className="text-[10px] text-slate-500">
+              Read-only status mirror for Operate reconciliation; use Operate to retry incidents.
+            </p>
+          </div>
+          <span className="text-[10px] font-bold text-slate-500">
+            {deliveryStatuses.length} recent
+          </span>
+        </div>
+        {deliveryStatuses.length === 0 ? (
+          <div className="text-xs text-slate-400">No worker delivery status has been synchronized.</div>
+        ) : (
+          <div className="grid gap-2 md:grid-cols-2">
+            {deliveryStatuses.map((delivery) => (
+              <div
+                key={delivery.idempotencyKey}
+                className="min-w-0 rounded-lg border border-slate-100 bg-slate-50 p-2.5 text-[10px]"
+              >
+                <div className="flex justify-between gap-2">
+                  <span className="font-extrabold text-slate-800">{delivery.status}</span>
+                  <span className="text-slate-400">{formatVietnamTime(delivery.updatedAt)}</span>
+                </div>
+                <div className="mt-1 truncate font-mono text-slate-600">
+                  {delivery.applicationId} · attempt {delivery.attemptNumber}
+                </div>
+                <div className="truncate font-mono text-slate-500">{delivery.idempotencyKey}</div>
+                {(delivery.deliveryStatus || delivery.gatewayStatus) && (
+                  <div className="mt-1 text-slate-600">
+                    Gateway: {delivery.deliveryStatus || delivery.gatewayStatus}
+                  </div>
+                )}
+                {delivery.blockReason && (
+                  <div className="mt-1 truncate text-amber-700">{delivery.blockReason}</div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       <div className="grid grid-cols-12 gap-6">
         {/* Cột trái: Camunda Task List */}

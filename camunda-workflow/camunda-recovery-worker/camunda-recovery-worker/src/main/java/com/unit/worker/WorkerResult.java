@@ -17,6 +17,6 @@ public record WorkerResult(Map<String, Object> processVariables, boolean markIde
     }
 
     public static WorkerResult safeHold(Map<String, Object> processVariables) {
-        return new WorkerResult(processVariables, false);
+        return new WorkerResult(processVariables, true);
     }
 }

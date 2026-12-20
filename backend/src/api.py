@@ -14,6 +14,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.application_status import ApplicationStatusProvider
+from src.camunda_delivery_status_service import CamundaDeliveryStatusService
+from src.camunda_stop_publisher import CamundaStopPublishError, CamundaStopPublisher
 from src.dashboard_metrics_service import DashboardMetricsService
 from src.event_processor import EventProcessor
 from src.event_inbox_service import EventInboxService
@@ -75,6 +77,20 @@ safety_control_service = SafetyControlService(
     os.getenv("SAFETY_CONTROLS_DB_PATH")
 )
 sms_payload_service = SmsPayloadService()
+camunda_delivery_status_service = CamundaDeliveryStatusService(
+    os.getenv("CAMUNDA_DELIVERY_STATUS_DB_PATH")
+)
+camunda_stop_publisher = CamundaStopPublisher()
+
+_STOP_EVENT_TYPES = {
+    "APPLICATION_BLOCKED",
+    "APPLICATION_COMPLETED",
+    "APPLICATION_EXPIRED",
+    "APPLICATION_REJECTED",
+    "APPLICATION_WITHDRAWN",
+    "EVIDENCE_ACCEPTED",
+    "STEP_SUBMITTED",
+}
 
 
 class StrictRequest(BaseModel):
@@ -110,6 +126,21 @@ class CamundaSmsPayloadRequest(StrictRequest):
     application_id: str = Field(alias="applicationId", min_length=1)
 
 
+class CamundaDeliveryStatusRequest(StrictRequest):
+    idempotency_key: str = Field(alias="idempotencyKey", min_length=1, max_length=255)
+    process_instance_key: int = Field(alias="processInstanceKey", gt=0)
+    application_id: str = Field(alias="applicationId", min_length=1, max_length=255)
+    attempt_number: int = Field(alias="attemptNumber", ge=0)
+    status: Literal["SENT", "FAILED", "SAFE_HOLD", "SUPPRESSED", "DEAD_LETTER"]
+    block_reason: str | None = Field(default=None, alias="blockReason", max_length=256)
+    gateway_status: str | None = Field(default=None, alias="gatewayStatus", max_length=128)
+    gateway_message_id: str | None = Field(
+        default=None, alias="gatewayMessageId", max_length=255
+    )
+    delivery_status: str | None = Field(default=None, alias="deliveryStatus", max_length=128)
+    sent_at: str | None = Field(default=None, alias="sentAt", max_length=64)
+
+
 class KillSwitchRequest(StrictRequest):
     enabled: bool
     reason: str = Field(min_length=1, max_length=1000)
@@ -127,14 +158,7 @@ def get_safety_status():
     return safety_control_service.get_status()
 
 
-@app.post("/api/v1/camunda/sms-payload")
-def get_camunda_sms_payload(
-    request: CamundaSmsPayloadRequest,
-    response: Response,
-    authorization: str | None = Header(default=None),
-):
-    response.headers["Cache-Control"] = "no-store"
-    response.headers["Pragma"] = "no-cache"
+def _worker_authorized(authorization):
     expected_token = os.getenv("WORKER_API_TOKEN", "")
     if not expected_token:
         raise HTTPException(
@@ -145,6 +169,17 @@ def get_camunda_sms_payload(
         authorization, f"Bearer {expected_token}"
     ):
         raise HTTPException(status_code=401, detail="Invalid worker credentials")
+
+
+@app.post("/api/v1/camunda/sms-payload")
+def get_camunda_sms_payload(
+    request: CamundaSmsPayloadRequest,
+    response: Response,
+    authorization: str | None = Header(default=None),
+):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    _worker_authorized(authorization)
 
     try:
         payload = sms_payload_service.get_payload(
@@ -232,8 +267,10 @@ def health_check():
 def _record_event_and_replays(event, result):
     """
     Record metrics and create Help Queue tasks for the event
-    and every event automatically replayed by EventProcessor.
+    and every event automatically replayed by EventProcessor. Stop messages
+    are sent only after the backend has accepted the corresponding event.
     """
+    stop_events = [(event, result)]
     dashboard_metrics_service.record_event_result(result)
 
     if (
@@ -258,6 +295,7 @@ def _record_event_and_replays(event, result):
             if not isinstance(replayed_result, dict):
                 continue
 
+            stop_events.append((replayed_event, replayed_result))
             dashboard_metrics_service.record_event_result(
                 replayed_result
             )
@@ -271,7 +309,58 @@ def _record_event_and_replays(event, result):
                     replayed_result,
                 )
 
+    publish_error = None
+    for stop_event, stop_result in stop_events:
+        try:
+            _publish_stop_if_accepted(stop_event, stop_result)
+        except HTTPException as exc:
+            publish_error = publish_error or exc
+    if publish_error is not None:
+        raise publish_error
+
     return result
+
+
+def _publish_stop_if_accepted(event, result):
+    if result.get("status") not in {"ACCEPTED", "DUPLICATE"}:
+        return
+
+    event_type = event.get("event_type")
+    stop_reason = None
+    if event_type in _STOP_EVENT_TYPES:
+        stop_reason = event_type
+    elif event_type == "CONTACT_PREFERENCE_UPDATED":
+        preference = str(
+            event.get("contact_preference")
+            or event.get("preference")
+            or event.get("sms_preference")
+            or ""
+        ).strip().upper()
+        opted_out = (
+            event.get("opt_out") is True
+            or event.get("sms_opt_in") is False
+            or event.get("allow_contact") is False
+            or preference in {"OPT_OUT", "OPT-OUT", "DO_NOT_CONTACT", "NONE"}
+        )
+        if opted_out:
+            stop_reason = "CONTACT_OPT_OUT"
+
+    if not stop_reason:
+        return
+
+    application_id = event.get("application_id") or event.get("applicationId")
+    event_id = event.get("event_id") or event.get("eventId")
+    try:
+        camunda_stop_publisher.publish_stop(
+            application_id=application_id,
+            stop_event_id=event_id,
+            stop_reason=stop_reason,
+        )
+    except CamundaStopPublishError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Accepted event could not be synchronized with Camunda",
+        ) from exc
 
 
 @app.post("/events")
@@ -323,7 +412,34 @@ async def receive_event(request: Request):
 @app.get("/api/metrics")
 def get_dashboard_metrics():
     """Return aggregated metrics for the frontend Dashboard."""
-    return dashboard_metrics_service.get_metrics()
+    return {
+        **dashboard_metrics_service.get_metrics(),
+        **camunda_delivery_status_service.get_summary(),
+    }
+
+
+@app.get("/api/v1/camunda/status")
+def get_camunda_delivery_status(limit: int = 100):
+    try:
+        statuses = camunda_delivery_status_service.list_statuses(limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"count": len(statuses), "statuses": statuses}
+
+
+@app.post("/api/v1/camunda/status")
+def record_camunda_delivery_status(
+    request: CamundaDeliveryStatusRequest,
+    authorization: str | None = Header(default=None),
+):
+    _worker_authorized(authorization)
+    try:
+        saved = camunda_delivery_status_service.record_status(
+            request.model_dump(by_alias=False)
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return saved
 
 
 @app.get("/api/help-queue")

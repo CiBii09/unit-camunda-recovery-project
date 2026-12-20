@@ -4,6 +4,7 @@ import io.camunda.zeebe.client.api.response.ActivatedJob;
 import io.camunda.zeebe.client.api.worker.JobClient;
 import io.camunda.zeebe.spring.client.annotation.ZeebeWorker;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -19,22 +20,44 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
     private final SafetyControlClient safetyControlClient;
     private final WorkerQuotaClient quotaClient;
     private final CustomerContactClient customerContactClient;
+    private final CamundaStatusSyncClient statusSyncClient;
 
     public DispatchSmsWorker(
             IdempotencyStore idempotencyStore,
             WorkerRetryPolicy retryPolicy,
-            DeadLetterClient deadLetterClient,
             SuppressionClient suppressionClient,
             SmsGatewayClient smsGatewayClient,
             CustomerContactClient customerContactClient,
             SafetyControlClient safetyControlClient,
             WorkerQuotaClient quotaClient) {
-        super(idempotencyStore, retryPolicy, deadLetterClient);
+        this(
+                idempotencyStore,
+                retryPolicy,
+                suppressionClient,
+                smsGatewayClient,
+                customerContactClient,
+                safetyControlClient,
+                quotaClient,
+                null);
+    }
+
+    @Autowired
+    public DispatchSmsWorker(
+            IdempotencyStore idempotencyStore,
+            WorkerRetryPolicy retryPolicy,
+            SuppressionClient suppressionClient,
+            SmsGatewayClient smsGatewayClient,
+            CustomerContactClient customerContactClient,
+            SafetyControlClient safetyControlClient,
+            WorkerQuotaClient quotaClient,
+            CamundaStatusSyncClient statusSyncClient) {
+        super(idempotencyStore, retryPolicy);
         this.suppressionClient = suppressionClient;
         this.smsGatewayClient = smsGatewayClient;
         this.customerContactClient = customerContactClient;
         this.safetyControlClient = safetyControlClient;
         this.quotaClient = quotaClient;
+        this.statusSyncClient = statusSyncClient;
     }
 
     @ZeebeWorker(
@@ -46,16 +69,6 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
             pollInterval = 1_000)
     public void worker(JobClient client, ActivatedJob job) {
         super.handleJob(client, job);
-    }
-
-    @Override
-    protected String getIdempotencyKey(ActivatedJob job) {
-        Object requestId = job.getVariablesAsMap().get("requestId");
-        if (!(requestId instanceof String) || ((String) requestId).isBlank()) {
-            throw new IllegalArgumentException(
-                    "Required variable 'requestId' is missing or blank");
-        }
-        return "dispatch-sms-task:" + requestId;
     }
 
     @Override
@@ -85,7 +98,8 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
             decision = suppressionClient.checkBeforeDispatch(
                     assignmentRef, bank, applicationId);
         } catch (Exception e) {
-            log.error("Kh├┤ng thß╗â kiß╗âm tra suppression; kh├┤ng gß╗¡i SMS", e);
+            log.error("Không thể kiểm tra suppression; chuyển sang Safe Hold [IdempotencyKey: {}]",
+                    idempotencyKey);
             return safeHoldReason(
                     "SUPPRESSION_CHECK_UNAVAILABLE", safetyStatus, idempotencyKey);
         }
@@ -96,14 +110,15 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
         }
 
         if (!decision.allowedForNextGates()) {
+            String suppressionReason = "SUPPRESSION_BLOCKED";
             log.info(
                     "Kh├┤ng gß╗¡i SMS do dispatch gate tß╗½ chß╗æi "
                             + "[IdempotencyKey: {}, Reason: {}]",
-                    idempotencyKey, decision.reason());
+                    idempotencyKey, suppressionReason);
 
             return WorkerResult.completed(Map.of(
-                    "dispatchDecision", "SUPPRESSED",
-                    "blockReason", decision.reason()));
+                    "status", "SUPPRESSED",
+                    "blockReason", suppressionReason));
         }
 
         safetyStatus = checkSafetyOrHold(job, idempotencyKey);
@@ -139,7 +154,8 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
             reservation = quotaClient.reserve(
                     reservationKey, requestId, attempt, bank, applicationId);
         } catch (RuntimeException e) {
-            log.error("Kh├┤ng thß╗â reserve global SMS quota; kh├┤ng gß╗¡i SMS", e);
+            log.error("Không thể reserve global SMS quota [IdempotencyKey: {}]",
+                    idempotencyKey);
             return safeHoldReason(
                     "QUOTA_RESERVATION_UNAVAILABLE", safetyStatus, idempotencyKey);
         }
@@ -161,8 +177,8 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
         } catch (RuntimeException e) {
             log.error(
                     "Kh├┤ng x├íc nhß║¡n ─æ╞░ß╗úc IN_FLIGHT; tuyß╗çt ─æß╗æi kh├┤ng gß╗¡i SMS "
-                            + "[ReservationKey: {}]",
-                    reservationKey, e);
+                            + "[IdempotencyKey: {}]",
+                    idempotencyKey);
             return safeHoldReason(
                     "QUOTA_IN_FLIGHT_UNCONFIRMED", safetyStatus, idempotencyKey);
         }
@@ -197,8 +213,8 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
 
             log.error(
                     "Gateway c├│ kß║┐t quß║ú kh├┤ng x├íc ─æß╗ïnh; y├¬u cß║ºu ─æß╗æi so├ít "
-                            + "[RequestId: {}, ReservationKey: {}]",
-                    requestId, reservationKey, e);
+                            + "[IdempotencyKey: {}]",
+                    idempotencyKey);
 
             requireReconciliationBestEffort(reservationKey);
 
@@ -223,8 +239,8 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
         } catch (RuntimeException e) {
             log.error(
                     "Gateway ─æ├ú phß║ún hß╗ôi nh╞░ng kh├┤ng x├íc nhß║¡n ─æ╞░ß╗úc CONSUMED. "
-                            + "Kh├┤ng ─æ╞░ß╗úc gß╗¡i lß║íi [RequestId: {}]",
-                    requestId, e);
+                            + "Kh├┤ng ─æ╞░ß╗úc gß╗¡i lß║íi [IdempotencyKey: {}]",
+                    idempotencyKey);
 
             requireReconciliationBestEffort(reservationKey);
 
@@ -238,8 +254,8 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
             log.error(
                     "Gateway ─æ├ú phß║ún hß╗ôi nh╞░ng quota API trß║ú vß╗ü trß║íng th├íi "
                             + "kh├┤ng phß║úi CONSUMED. Y├¬u cß║ºu ─æß╗æi so├ít "
-                            + "[RequestId: {}, ReservationKey: {}]",
-                    requestId, reservationKey);
+                            + "[IdempotencyKey: {}]",
+                    idempotencyKey);
 
             requireReconciliationBestEffort(reservationKey);
 
@@ -249,13 +265,11 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
                     idempotencyKey);
         }
 
-        log.info(
-                "─É├ú gß╗¡i SMS v├á ghi nhß║¡n quota "
-                        + "[IdempotencyKey: {}, RequestId: {}, Attempt: {}]",
-                idempotencyKey, requestId, attempt);
+        log.info("SMS sent and quota recorded [IdempotencyKey: {}, Attempt: {}]",
+                idempotencyKey, attempt);
 
         Map<String, Object> processVariables = new LinkedHashMap<>();
-        processVariables.put("dispatchDecision", "SENT");
+        processVariables.put("status", "SENT");
         processVariables.put("quotaReservationKey", reservationKey);
         processVariables.put("quotaStatus", "CONSUMED");
         processVariables.put("dispatchAttempt", attempt);
@@ -268,6 +282,57 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
         addIfPresent(processVariables, "sentAt", receipt.sentAt());
 
         return WorkerResult.completed(processVariables);
+    }
+
+    @Override
+    protected void reportFinalStatus(
+            ActivatedJob job, String idempotencyKey, Map<String, Object> variables) {
+        if (statusSyncClient == null) {
+            return;
+        }
+        Object status = variables.get("status");
+        if (status instanceof String statusText
+                && ("SENT".equals(statusText)
+                || "SAFE_HOLD".equals(statusText)
+                || "SUPPRESSED".equals(statusText)
+                || "DEAD_LETTER".equals(statusText))) {
+            statusSyncClient.report(
+                    job,
+                    idempotencyKey,
+                    statusText,
+                    text(variables.get("blockReason")),
+                    withApplicationIdAlias(variables));
+        }
+    }
+
+    @Override
+    protected void reportIncidentStatus(
+            ActivatedJob job,
+            String idempotencyKey,
+            String status,
+            String reason,
+            Map<String, Object> variables) {
+        if (statusSyncClient != null) {
+            Map<String, Object> statusVariables = withApplicationIdAlias(variables);
+            statusVariables.put("blockReason", reason);
+            statusSyncClient.report(job, idempotencyKey, status, reason, statusVariables);
+        }
+    }
+
+    private static Map<String, Object> withApplicationIdAlias(
+            Map<String, Object> variables) {
+        Map<String, Object> statusVariables = new LinkedHashMap<>(variables);
+        if (!statusVariables.containsKey("applicationId")) {
+            Object applicationId = statusVariables.get("application_id");
+            if (applicationId instanceof String) {
+                statusVariables.put("applicationId", applicationId);
+            }
+        }
+        return statusVariables;
+    }
+
+    private static String text(Object value) {
+        return value instanceof String text ? text : null;
     }
 
     private static String requiredString(
@@ -287,8 +352,8 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
         } catch (RuntimeException e) {
             log.error(
                     "Kh├┤ng thß╗â kiß╗âm tra safety controls; chuyß╗ân sang Safe Hold "
-                            + "[JobKey: {}, IdempotencyKey: {}]",
-                    job.getKey(), idempotencyKey, e);
+                            + "[IdempotencyKey: {}]",
+                    idempotencyKey);
             return null;
         }
     }
@@ -315,7 +380,7 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
             String idempotencyKey) {
 
         Map<String, Object> processVariables = new LinkedHashMap<>();
-        processVariables.put("dispatchDecision", "SAFE_HOLD");
+        processVariables.put("status", "SAFE_HOLD");
         processVariables.put("blockReason", reason);
         processVariables.put("safeHoldTimestamp", Instant.now().toString());
         processVariables.put("resumeRequired", true);
@@ -344,14 +409,11 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
             Map<String, Object> result =
                     quotaClient.confirmNotSent(reservationKey);
             if (!hasStatus(result, "RELEASED")) {
-                log.error(
-                        "Kh├┤ng x├íc nhß║¡n ─æ╞░ß╗úc RELEASED cho reservation {}",
-                        reservationKey);
+                log.error("Could not confirm RELEASED");
             }
         } catch (RuntimeException e) {
-            log.error(
-                    "Kh├┤ng thß╗â x├íc nhß║¡n SMS ch╞░a gß╗¡i cho reservation {}",
-                    reservationKey, e);
+            log.error("Could not confirm SMS was not sent [ErrorType: {}]",
+                    e.getClass().getSimpleName());
         }
     }
 
@@ -360,15 +422,11 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
             Map<String, Object> result =
                     quotaClient.requireReconciliation(reservationKey);
             if (!hasStatus(result, "RECONCILIATION_REQUIRED")) {
-                log.error(
-                        "Kh├┤ng x├íc nhß║¡n ─æ╞░ß╗úc RECONCILIATION_REQUIRED "
-                                + "cho reservation {}",
-                        reservationKey);
+                log.error("Could not confirm reconciliation required");
             }
         } catch (RuntimeException e) {
-            log.error(
-                    "Kh├┤ng thß╗â y├¬u cß║ºu ─æß╗æi so├ít reservation {}",
-                    reservationKey, e);
+            log.error("Could not request reconciliation [ErrorType: {}]",
+                    e.getClass().getSimpleName());
         }
     }
 

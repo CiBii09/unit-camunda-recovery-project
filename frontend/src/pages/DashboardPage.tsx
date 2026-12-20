@@ -34,9 +34,26 @@ interface MetricsPayload {
   safe_hold_count?: number;
   eligible_count?: number;
   suppressed_count?: number;
+  dispatch_sent_count?: number;
+  dispatch_failed_count?: number;
+  dispatch_safe_hold_count?: number;
+  dispatch_suppressed_count?: number;
+  dispatch_dead_letter_count?: number;
   duplicate_count?: number;
   stale_count?: number;
   [key: string]: unknown;
+}
+
+interface CamundaDeliveryStatus {
+  idempotencyKey: string;
+  processInstanceKey: number;
+  applicationId: string;
+  attemptNumber: number;
+  status: string;
+  blockReason?: string | null;
+  gatewayStatus?: string | null;
+  deliveryStatus?: string | null;
+  updatedAt: string;
 }
 
 interface QueueTaskItem {
@@ -60,6 +77,7 @@ export const DashboardPage: React.FC = () => {
   const [syncAgeSeconds, setSyncAgeSeconds] = useState<number>(0);
   const [metrics, setMetrics] = useState<MetricsPayload>({});
   const [allTasks, setAllTasks] = useState<QueueTaskItem[]>([]);
+  const [deliveryStatuses, setDeliveryStatuses] = useState<CamundaDeliveryStatus[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
 
   // SafetyControls state synced with Backend API (ARC 07)
@@ -91,10 +109,11 @@ export const DashboardPage: React.FC = () => {
     setLoading(true);
     const startTime = performance.now();
     try {
-      const [healthRes, metricsRes, queueRes, safetyData, auditData] = await Promise.all([
+      const [healthRes, metricsRes, queueRes, deliveryStatusRes, safetyData, auditData] = await Promise.all([
         fetch(`${API_BASE}/health`),
         fetch(`${API_BASE}/api/metrics`),
         fetch(`${API_BASE}/api/help-queue?status=ALL`),
+        fetch(`${API_BASE}/api/v1/camunda/status?limit=20`),
         fetchSafetyStateFromApi().catch(() => getSafetyState()),
         fetchSafetyAuditLogsApi().catch(() => []),
       ]);
@@ -111,6 +130,13 @@ export const DashboardPage: React.FC = () => {
       if (queueRes.ok) {
         const queueData = await queueRes.json();
         setAllTasks(Array.isArray(queueData?.tasks) ? queueData.tasks : []);
+      }
+
+      if (deliveryStatusRes.ok) {
+        const statusData = await deliveryStatusRes.json();
+        setDeliveryStatuses(
+          Array.isArray(statusData?.statuses) ? statusData.statuses : []
+        );
       }
 
       setSafety(safetyData);
@@ -525,6 +551,61 @@ export const DashboardPage: React.FC = () => {
           </span>
         </div>
       </div>
+
+      {activeTab === 'monitoring' && (
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+          <div className="flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <h4 className="text-xs font-bold text-slate-700">Camunda SMS Delivery Status</h4>
+              <p className="text-[10px] text-slate-500">
+                Statuses synchronized by idempotency key; identifiers only, no customer PII.
+              </p>
+            </div>
+            <div className="flex gap-3 text-[10px] font-semibold">
+              <span className="text-emerald-700">SENT {metrics.dispatch_sent_count ?? 0}</span>
+              <span className="text-amber-700">SAFE_HOLD {metrics.dispatch_safe_hold_count ?? 0}</span>
+              <span className="text-red-700">
+                FAILED / DEAD_LETTER {(metrics.dispatch_failed_count ?? 0) + (metrics.dispatch_dead_letter_count ?? 0)}
+              </span>
+              <span className="text-slate-600">SUPPRESSED {metrics.dispatch_suppressed_count ?? 0}</span>
+            </div>
+          </div>
+          {deliveryStatuses.length === 0 ? (
+            <div className="text-xs text-slate-400 py-3">No Camunda delivery outcomes recorded yet.</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[11px]">
+                <thead className="text-slate-400 border-b border-slate-100">
+                  <tr>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2 pr-3">Application ID</th>
+                    <th className="py-2 pr-3">Attempt</th>
+                    <th className="py-2 pr-3">Idempotency Key</th>
+                    <th className="py-2 pr-3">Gateway</th>
+                    <th className="py-2 pr-3">Reason</th>
+                    <th className="py-2">Updated</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {deliveryStatuses.map((delivery) => (
+                    <tr key={delivery.idempotencyKey} className="border-b border-slate-50">
+                      <td className="py-2 pr-3 font-bold">{delivery.status}</td>
+                      <td className="py-2 pr-3 font-mono">{delivery.applicationId}</td>
+                      <td className="py-2 pr-3">{delivery.attemptNumber}</td>
+                      <td className="py-2 pr-3 font-mono">{delivery.idempotencyKey}</td>
+                      <td className="py-2 pr-3">
+                        {delivery.deliveryStatus || delivery.gatewayStatus || '--'}
+                      </td>
+                      <td className="py-2 pr-3">{delivery.blockReason || '--'}</td>
+                      <td className="py-2">{formatVietnamTime(delivery.updatedAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* TAB 1: MONITORING */}
       {activeTab === 'monitoring' && (

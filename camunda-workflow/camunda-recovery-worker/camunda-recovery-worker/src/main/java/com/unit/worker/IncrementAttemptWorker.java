@@ -12,9 +12,8 @@ public class IncrementAttemptWorker extends BaseIdempotentWorker {
 
     public IncrementAttemptWorker(
             IdempotencyStore idempotencyStore,
-            WorkerRetryPolicy retryPolicy,
-            DeadLetterClient deadLetterClient) {
-        super(idempotencyStore, retryPolicy, deadLetterClient);
+            WorkerRetryPolicy retryPolicy) {
+        super(idempotencyStore, retryPolicy);
     }
 
     @ZeebeWorker(

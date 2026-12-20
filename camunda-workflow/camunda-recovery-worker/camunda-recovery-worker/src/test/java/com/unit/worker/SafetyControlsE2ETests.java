@@ -27,8 +27,7 @@ class SafetyControlsE2ETests {
     void oneThousandMockJobsPauseAndResumeWithoutLosingSafeHeldWork() {
         IdempotencyStore store = mock(IdempotencyStore.class);
         WorkerRetryPolicy retryPolicy = new WorkerRetryPolicy(
-                3, Duration.ofSeconds(2), Duration.ofSeconds(30));
-        DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
+                3, Duration.ofSeconds(5), Duration.ofSeconds(30));
         SuppressionClient suppressionClient = mock(SuppressionClient.class);
         SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
         CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
@@ -78,7 +77,6 @@ class SafetyControlsE2ETests {
         DispatchSmsWorker worker = new DispatchSmsWorker(
                 store,
                 retryPolicy,
-                deadLetterClient,
                 suppressionClient,
                 smsGatewayClient,
                 customerContactClient,
@@ -123,9 +121,9 @@ class SafetyControlsE2ETests {
             worker.handleJob(client, job(i));
         }
 
-        // Xử lý lại 400 jobs đã được safe hold.
+        // Model the BPMN increment-attempt task before each resumed dispatch.
         for (ActivatedJob heldJob : heldJobs) {
-            worker.handleJob(client, heldJob);
+            worker.handleJob(client, job(Math.toIntExact(heldJob.getKey()), 1));
         }
 
         assertEquals(1000, sentCount.get());
@@ -135,7 +133,7 @@ class SafetyControlsE2ETests {
         assertEquals(sentBeforePause, sentWithKillSwitchOn);
         assertEquals(sentBeforePause, sentWhileBlocked);
 
-        verify(store, times(400)).release(anyString(), anyString());
+        verify(store, org.mockito.Mockito.never()).release(anyString(), anyString());
 
         verify(smsGatewayClient, times(1)).send(
                 eq("REQ-401"), anyInt(), anyString(), anyString());
@@ -185,13 +183,18 @@ class SafetyControlsE2ETests {
     }
 
     private static ActivatedJob job(int index) {
+        return job(index, 0);
+    }
+
+    private static ActivatedJob job(int index, int attemptNumber) {
         ActivatedJob job = mock(ActivatedJob.class);
 
         when(job.getKey()).thenReturn((long) index);
         when(job.getType()).thenReturn("dispatch-sms-task");
         when(job.getRetries()).thenReturn(3);
-
+        when(job.getProcessInstanceKey()).thenReturn(10_000L + index);
         when(job.getVariablesAsMap()).thenReturn(Map.of(
+                "attemptNumber", attemptNumber,
                 "requestId", "REQ-" + index,
                 "assignment_ref", "opaque-ref-" + index,
                 "bank", "BANK_A",

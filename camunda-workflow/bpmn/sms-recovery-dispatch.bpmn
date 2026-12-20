@@ -9,7 +9,7 @@
                   targetNamespace="https://unit.example/camunda/sms-recovery">
   <bpmn:message id="RecoveryStopRequested" name="Recovery stop requested">
     <bpmn:extensionElements>
-      <zeebe:subscription correlationKey="= recoveryCaseId" />
+      <zeebe:subscription correlationKey="= applicationId" />
     </bpmn:extensionElements>
   </bpmn:message>
   <bpmn:process id="sms-recovery-dispatch" name="SMS recovery dispatch" isExecutable="true">
@@ -170,6 +170,16 @@
       <bpmndi:BPMNShape id="Shape_StopSubprocess" bpmnElement="stop_subprocess" isExpanded="true">
         <dc:Bounds x="1050" y="80" width="180" height="120" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_StopStart" bpmnElement="stop_start">
+        <dc:Bounds x="1070" y="122" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_StopEnd" bpmnElement="stop_end">
+        <dc:Bounds x="1170" y="122" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_StopEnd" bpmnElement="flow_stop_end">
+        <di:waypoint x="1106" y="140" />
+        <di:waypoint x="1170" y="140" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Edge_StartDispatch" bpmnElement="flow_start_dispatch">
         <di:waypoint x="116" y="233" />
         <di:waypoint x="180" y="233" />

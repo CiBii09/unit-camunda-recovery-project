@@ -2,6 +2,9 @@ package com.unit.worker;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.JsonNode;
+import io.camunda.zeebe.spring.client.annotation.ZeebeWorker;
+import io.camunda.zeebe.client.api.response.ActivatedJob;
+import io.camunda.zeebe.client.api.worker.JobClient;
 import org.junit.jupiter.api.Test;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -89,6 +92,8 @@ class WorkflowModelTests {
                 BPMN_NAMESPACE, "startEvent").item(0);
         Element messageDefinition = (Element) stopStart.getElementsByTagNameNS(
                 BPMN_NAMESPACE, "messageEventDefinition").item(0);
+        Element subscription = (Element) bpmn.getElementsByTagNameNS(
+                ZEEBE_NAMESPACE, "subscription").item(0);
 
         assertEquals(2, assignments.getLength());
         assertEquals("staff-help-queue", ((Element) assignments.item(0)).getAttribute("candidateGroups"));
@@ -104,6 +109,16 @@ class WorkflowModelTests {
         assertEquals("true", stopSubprocess.getAttribute("triggeredByEvent"));
         assertEquals("true", stopStart.getAttribute("isInterrupting"));
         assertEquals("RecoveryStopRequested", messageDefinition.getAttribute("messageRef"));
+        assertEquals("= applicationId", subscription.getAttribute("correlationKey"));
+    }
+
+    @Test
+    void dispatchWorkerLockOutlastsItsSequentialHttpTimeoutBudget() throws Exception {
+        ZeebeWorker worker = DispatchSmsWorker.class
+                .getMethod("worker", JobClient.class, ActivatedJob.class)
+                .getAnnotation(ZeebeWorker.class);
+
+        assertTrue(worker.timeout() > 10 * (2_000 + 15_000));
     }
 
     private static Document readXml(String filename) throws Exception {

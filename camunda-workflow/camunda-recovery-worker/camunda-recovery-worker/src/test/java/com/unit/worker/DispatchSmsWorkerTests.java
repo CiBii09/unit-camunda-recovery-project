@@ -22,15 +22,14 @@ import static org.mockito.Mockito.when;
 
 class DispatchSmsWorkerTests {
 
-    private static final String IDEMPOTENCY_KEY = "dispatch-sms-task:req-1";
+    private static final String IDEMPOTENCY_KEY = "700:dispatch-sms-task:0";
     private static final String RESERVATION_KEY =
-            "dispatch-sms-task:req-1:attempt:1";
+            "700:dispatch-sms-task:0:attempt:1";
 
     @Test
     void redeliveredJobDoesNotSendDuplicateAndChecksSuppressionFirst() {
         IdempotencyStore store = mock(IdempotencyStore.class);
         WorkerRetryPolicy retryPolicy = retryPolicy();
-        DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
         SuppressionClient suppressionClient = mock(SuppressionClient.class);
         SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
         CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
@@ -42,7 +41,7 @@ class DispatchSmsWorkerTests {
                         IdempotencyStore.ClaimResult.CLAIMED,
                         IdempotencyStore.ClaimResult.COMPLETED);
         when(store.getCompletionVariables(IDEMPOTENCY_KEY))
-                .thenReturn(Map.of("dispatchDecision", "SENT"));
+                .thenReturn(Map.of("status", "SENT"));
 
         allowSuppression(suppressionClient);
         allowSafety(safetyControlClient);
@@ -53,7 +52,7 @@ class DispatchSmsWorkerTests {
                 .thenReturn(receipt());
 
         DispatchSmsWorker worker = worker(
-                store, retryPolicy, deadLetterClient, suppressionClient,
+                store, retryPolicy, suppressionClient,
                 smsGatewayClient, customerContactClient,
                 safetyControlClient, quotaClient);
 
@@ -75,6 +74,12 @@ class DispatchSmsWorkerTests {
                 .getSmsPayload("CREF-1", "APP-1");
         verify(store).markSideEffectStarted(
                 eq(IDEMPOTENCY_KEY), anyString());
+        verify(store, times(2)).claim(eq(IDEMPOTENCY_KEY), anyString());
+        verify(store).markCompleted(
+                eq(IDEMPOTENCY_KEY),
+                anyString(),
+                org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
+                        variables -> "SENT".equals(variables.get("status"))));
         verify(client, times(2)).newCompleteCommand(42L);
     }
 
@@ -82,7 +87,6 @@ class DispatchSmsWorkerTests {
     void blockedApplicantIsCompletedWithoutSending() {
         IdempotencyStore store = mock(IdempotencyStore.class);
         WorkerRetryPolicy retryPolicy = retryPolicy();
-        DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
         SuppressionClient suppressionClient = mock(SuppressionClient.class);
         SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
         CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
@@ -99,7 +103,7 @@ class DispatchSmsWorkerTests {
                         false, "BLOCK_CONTROL_HOLDOUT"));
 
         DispatchSmsWorker worker = worker(
-                store, retryPolicy, deadLetterClient, suppressionClient,
+                store, retryPolicy, suppressionClient,
                 smsGatewayClient, customerContactClient,
                 safetyControlClient, quotaClient);
 
@@ -116,14 +120,14 @@ class DispatchSmsWorkerTests {
                 anyString(), anyString(), anyInt(), anyString(), anyString());
         verify(store).markCompleted(
                 eq(IDEMPOTENCY_KEY), anyString(),
-                org.mockito.ArgumentMatchers.anyMap());
+                org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
+                        variables -> "SUPPRESSED".equals(variables.get("status"))));
     }
 
     @Test
-    void activeKillSwitchRoutesToSafeHoldAndReleasesClaimForResume() {
+    void activeKillSwitchCompletesSafeHoldIdempotently() {
         IdempotencyStore store = mock(IdempotencyStore.class);
         WorkerRetryPolicy retryPolicy = retryPolicy();
-        DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
         SuppressionClient suppressionClient = mock(SuppressionClient.class);
         SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
         CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
@@ -137,7 +141,7 @@ class DispatchSmsWorkerTests {
                         true, true, "operator", "now"));
 
         DispatchSmsWorker worker = worker(
-                store, retryPolicy, deadLetterClient, suppressionClient,
+                store, retryPolicy, suppressionClient,
                 smsGatewayClient, customerContactClient,
                 safetyControlClient, quotaClient);
 
@@ -148,16 +152,16 @@ class DispatchSmsWorkerTests {
                 anyString(), anyInt(), anyString(), anyString());
         verify(suppressionClient, never()).checkBeforeDispatch(
                 anyString(), anyString(), anyString());
-        verify(store).release(eq(IDEMPOTENCY_KEY), anyString());
-        verify(store, never()).markCompleted(
+        verify(store).markCompleted(
                 eq(IDEMPOTENCY_KEY), anyString(),
-                org.mockito.ArgumentMatchers.anyMap());
+                org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
+                        variables -> "SAFE_HOLD".equals(variables.get("status"))));
 
         verify(client.newCompleteCommand(42L)).variables(
                 org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
                         variables ->
                                 "SAFE_HOLD".equals(
-                                        variables.get("dispatchDecision"))
+                                        variables.get("status"))
                                 && "KILL_SWITCH_ACTIVE".equals(
                                         variables.get("blockReason"))
                                 && Boolean.TRUE.equals(
@@ -168,7 +172,6 @@ class DispatchSmsWorkerTests {
     void safetyApiFailureFailsClosedToSafeHold() {
         IdempotencyStore store = mock(IdempotencyStore.class);
         WorkerRetryPolicy retryPolicy = retryPolicy();
-        DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
         SuppressionClient suppressionClient = mock(SuppressionClient.class);
         SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
         CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
@@ -181,7 +184,7 @@ class DispatchSmsWorkerTests {
                 .thenThrow(new IllegalStateException("API unavailable"));
 
         DispatchSmsWorker worker = worker(
-                store, retryPolicy, deadLetterClient, suppressionClient,
+                store, retryPolicy, suppressionClient,
                 smsGatewayClient, customerContactClient,
                 safetyControlClient, quotaClient);
 
@@ -190,13 +193,16 @@ class DispatchSmsWorkerTests {
 
         verify(smsGatewayClient, never()).send(
                 anyString(), anyInt(), anyString(), anyString());
-        verify(store).release(eq(IDEMPOTENCY_KEY), anyString());
+        verify(store).markCompleted(
+                eq(IDEMPOTENCY_KEY), anyString(),
+                org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
+                        variables -> "SAFE_HOLD".equals(variables.get("status"))));
 
         verify(client.newCompleteCommand(42L)).variables(
                 org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
                         variables ->
                                 "SAFE_HOLD".equals(
-                                        variables.get("dispatchDecision"))
+                                        variables.get("status"))
                                 && "SAFETY_STATUS_UNAVAILABLE".equals(
                                         variables.get("blockReason"))));
     }
@@ -205,7 +211,6 @@ class DispatchSmsWorkerTests {
     void queuePauseActivatedAfterSuppressionBlocksGatewayRequest() {
         IdempotencyStore store = mock(IdempotencyStore.class);
         WorkerRetryPolicy retryPolicy = retryPolicy();
-        DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
         SuppressionClient suppressionClient = mock(SuppressionClient.class);
         SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
         CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
@@ -224,7 +229,7 @@ class DispatchSmsWorkerTests {
         allowSuppression(suppressionClient);
 
         DispatchSmsWorker worker = worker(
-                store, retryPolicy, deadLetterClient, suppressionClient,
+                store, retryPolicy, suppressionClient,
                 smsGatewayClient, customerContactClient,
                 safetyControlClient, quotaClient);
 
@@ -233,13 +238,16 @@ class DispatchSmsWorkerTests {
 
         verify(smsGatewayClient, never()).send(
                 anyString(), anyInt(), anyString(), anyString());
-        verify(store).release(eq(IDEMPOTENCY_KEY), anyString());
+        verify(store).markCompleted(
+                eq(IDEMPOTENCY_KEY), anyString(),
+                org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
+                        variables -> "SAFE_HOLD".equals(variables.get("status"))));
 
         verify(client.newCompleteCommand(42L)).variables(
                 org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
                         variables ->
                                 "SAFE_HOLD".equals(
-                                        variables.get("dispatchDecision"))
+                                        variables.get("status"))
                                 && "QUEUE_PAUSED".equals(
                                         variables.get("blockReason"))));
     }
@@ -248,7 +256,6 @@ class DispatchSmsWorkerTests {
     void unexpectedConsumedStatusRequiresReconciliationAndSafeHolds() {
         IdempotencyStore store = mock(IdempotencyStore.class);
         WorkerRetryPolicy retryPolicy = retryPolicy();
-        DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
         SuppressionClient suppressionClient = mock(SuppressionClient.class);
         SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
         CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
@@ -268,7 +275,7 @@ class DispatchSmsWorkerTests {
                 .thenReturn(Map.of("status", "IN_FLIGHT"));
 
         DispatchSmsWorker worker = worker(
-                store, retryPolicy, deadLetterClient, suppressionClient,
+                store, retryPolicy, suppressionClient,
                 smsGatewayClient, customerContactClient,
                 safetyControlClient, quotaClient);
 
@@ -278,12 +285,16 @@ class DispatchSmsWorkerTests {
         verify(smsGatewayClient, times(1)).send(
                 "req-1", 3, "+15550000000", "Reminder");
         verify(quotaClient).requireReconciliation(RESERVATION_KEY);
+        verify(store).markCompleted(
+                eq(IDEMPOTENCY_KEY), anyString(),
+                org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
+                        variables -> "SAFE_HOLD".equals(variables.get("status"))));
 
         verify(client.newCompleteCommand(42L)).variables(
                 org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
                         variables ->
                                 "SAFE_HOLD".equals(
-                                        variables.get("dispatchDecision"))
+                                        variables.get("status"))
                                 && "QUOTA_CONSUMED_UNCONFIRMED".equals(
                                         variables.get("blockReason"))));
     }
@@ -292,7 +303,6 @@ class DispatchSmsWorkerTests {
     void backendLookupFailureReleasesClaimBeforeGatewaySideEffect() {
         IdempotencyStore store = mock(IdempotencyStore.class);
         WorkerRetryPolicy retryPolicy = retryPolicy();
-        DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
         SuppressionClient suppressionClient = mock(SuppressionClient.class);
         SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
         CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
@@ -307,7 +317,7 @@ class DispatchSmsWorkerTests {
                 .thenThrow(new IllegalStateException("Backend unavailable"));
 
         DispatchSmsWorker worker = worker(
-                store, retryPolicy, deadLetterClient, suppressionClient,
+                store, retryPolicy, suppressionClient,
                 smsGatewayClient, customerContactClient,
                 safetyControlClient, quotaClient);
 
@@ -326,7 +336,6 @@ class DispatchSmsWorkerTests {
     void uncertainGatewayFailureRetainsClaimAndPreventsDuplicateRedelivery() {
         IdempotencyStore store = mock(IdempotencyStore.class);
         WorkerRetryPolicy retryPolicy = retryPolicy();
-        DeadLetterClient deadLetterClient = mock(DeadLetterClient.class);
         SuppressionClient suppressionClient = mock(SuppressionClient.class);
         SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
         CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
@@ -347,7 +356,7 @@ class DispatchSmsWorkerTests {
                 .send("req-1", 3, "+15550000000", "Reminder");
 
         DispatchSmsWorker worker = worker(
-                store, retryPolicy, deadLetterClient, suppressionClient,
+                store, retryPolicy, suppressionClient,
                 smsGatewayClient, customerContactClient,
                 safetyControlClient, quotaClient);
 
@@ -371,7 +380,6 @@ class DispatchSmsWorkerTests {
     private DispatchSmsWorker worker(
             IdempotencyStore store,
             WorkerRetryPolicy retryPolicy,
-            DeadLetterClient deadLetterClient,
             SuppressionClient suppressionClient,
             SmsGatewayClient smsGatewayClient,
             CustomerContactClient customerContactClient,
@@ -381,7 +389,6 @@ class DispatchSmsWorkerTests {
         return new DispatchSmsWorker(
                 store,
                 retryPolicy,
-                deadLetterClient,
                 suppressionClient,
                 smsGatewayClient,
                 customerContactClient,
@@ -391,7 +398,7 @@ class DispatchSmsWorkerTests {
 
     private WorkerRetryPolicy retryPolicy() {
         return new WorkerRetryPolicy(
-                3, Duration.ofSeconds(2), Duration.ofSeconds(30));
+                3, Duration.ofSeconds(5), Duration.ofSeconds(30));
     }
 
     private void allowSuppression(SuppressionClient client) {
@@ -450,9 +457,11 @@ class DispatchSmsWorkerTests {
     private ActivatedJob activatedJob() {
         ActivatedJob job = mock(ActivatedJob.class);
         when(job.getKey()).thenReturn(42L);
+        when(job.getProcessInstanceKey()).thenReturn(700L);
         when(job.getType()).thenReturn("dispatch-sms-task");
         when(job.getRetries()).thenReturn(3);
         when(job.getVariablesAsMap()).thenReturn(Map.of(
+                "attemptNumber", 0,
                 "requestId", "req-1",
                 "assignment_ref", "opaque-ref-123",
                 "bank", "BANK_A",

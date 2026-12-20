@@ -57,7 +57,7 @@ class IdempotencyStoreTests {
     void staleReleaseCannotDeleteCompletedResult() {
         String key = key();
         String token = UUID.randomUUID().toString();
-        Map<String, Object> expected = Map.of("dispatchDecision", "SENT");
+        Map<String, Object> expected = Map.of("status", "SENT");
 
         assertEquals(IdempotencyStore.ClaimResult.CLAIMED,
                 store.claim(key, token));

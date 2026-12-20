@@ -59,14 +59,23 @@ export function formatVietnamTime(isoString?: string | null): string {
 function normalizeSafetyResponse(raw: Record<string, unknown>): SafetyState {
   const updated: SafetyState = {
     globalKillSwitch: Boolean(
-      raw.kill_switch_enabled ?? raw.global_kill_switch ?? raw.killSwitchEnabled ?? false
+      raw.killSwitchActive
+        ?? raw.kill_switch_active
+        ?? raw.kill_switch_enabled
+        ?? raw.global_kill_switch
+        ?? raw.killSwitchEnabled
+        ?? false
     ),
     queuePaused: Boolean(
       raw.queue_paused ?? raw.queuePaused ?? false
     ),
     reason: String(raw.reason || raw.last_reason || 'Updated via SafetyControls'),
-    updatedAt: String(raw.updated_at || raw.updatedAt || new Date().toISOString()),
-    updatedBy: String(raw.updated_by || raw.operator_id || raw.operatorId || 'INT 04 Operator'),
+    updatedAt: String(
+      raw.lastUpdatedAt || raw.updated_at || raw.updatedAt || new Date().toISOString()
+    ),
+    updatedBy: String(
+      raw.lastUpdatedBy || raw.updated_by || raw.operator_id || raw.operatorId || 'INT 04 Operator'
+    ),
   };
   cachedSafetyState = updated;
   window.dispatchEvent(new Event(SAFETY_SYNC_EVENT));
@@ -135,10 +144,18 @@ export async function fetchSafetyAuditLogsApi(): Promise<AuditLogEntry[]> {
   const list = Array.isArray(data) ? data : Array.isArray(data?.logs) ? data.logs : [];
 
   return list.map((item: Record<string, unknown>, idx: number) => ({
-    id: String(item.id || item.audit_id || `SAFETY-LOG-${idx + 1}`),
+    id: String(
+      item.auditLogId
+        || item.audit_log_id
+        || item.id
+        || item.audit_id
+        || `SAFETY-LOG-${idx + 1}`
+    ),
     timestamp: String(item.timestamp || item.created_at || new Date().toISOString()),
-    actor: String(item.operator_id || item.operatorId || item.actor || 'INT 04 Operator'),
-    action: String(item.action || item.event_type || 'SAFETY_CONTROL'),
+    actor: String(item.actor || item.operator_id || item.operatorId || 'INT 04 Operator'),
+    action: String(
+      item.actionType || item.action_type || item.action || item.event_type || 'SAFETY_CONTROL'
+    ),
     opaqueRef: String(item.opaque_ref || item.opaqueRef || 'SYSTEM-CTRL'),
     reason: String(item.reason || '--'),
     outcome: String(item.outcome || 'SUCCESS'),

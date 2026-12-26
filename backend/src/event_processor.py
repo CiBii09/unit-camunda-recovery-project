@@ -26,8 +26,14 @@ class EventProcessor:
     It does NOT authorize SMS dispatch.
     """
 
-    def __init__(self, status_provider=None, inbox_service=None):
+    def __init__(
+        self,
+        status_provider=None,
+        inbox_service=None,
+        episode_evidence_service=None,
+    ):
         self.status_provider = status_provider
+        self.episode_evidence_service = episode_evidence_service
 
         # Production should inject a persistent Inbox.
         # Unit tests get an isolated temporary SQLite database.
@@ -271,7 +277,28 @@ class EventProcessor:
             )
 
             if result["status"] == "ACCEPTED":
-                self.inbox.mark_processed(claimed_event["event_id"])
+                if self.episode_evidence_service is not None:
+                    try:
+                        self.episode_evidence_service.record_event(
+                            claimed_event,
+                            result,
+                        )
+                    except Exception as exc:
+                        result = {
+                            **result,
+                            "status": "SAFE_HOLD",
+                            "safe_hold": True,
+                            "reason": "DOMAIN_EVIDENCE_PERSISTENCE_FAILED",
+                            "persistence_error": str(exc),
+                        }
+
+                if result["status"] == "ACCEPTED":
+                    self.inbox.mark_processed(claimed_event["event_id"])
+                else:
+                    self.inbox.mark_safe_hold(
+                        claimed_event["event_id"],
+                        reason=result.get("reason"),
+                    )
             else:
                 self.inbox.mark_safe_hold(
                     claimed_event["event_id"],

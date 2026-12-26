@@ -1,0 +1,35 @@
+﻿SPRINT 6 - DATABASE E2E EVIDENCE
+
+Database files inspected:
+- backend/data/event_inbox.db
+- backend/data/domain_evidence.db
+
+E2E event:
+EVENT_S6_E2E_EVIDENCE_20261226151647638
+
+Event Inbox:
+- state = PROCESSED
+- last_error = NULL
+- processing_started_at = NULL
+- bank = BANK_SPRINT6_LOCAL
+- sequence = 1
+
+Episodes:
+- last_sequence = 1
+- last_event_id = EVENT_S6_E2E_EVIDENCE_20261226151647638
+
+Episode Events:
+- Matching event_id found.
+
+Domain Evidence:
+- Matching event_id found.
+
+The same E2E event ID was found in Event Inbox, Episode Events, and Domain Evidence.
+
+Negative test data check:
+- event_inbox table: 4 rows; unauthorized test event ID not found.
+- domain_evidence table: 3 rows; unauthorized test event ID not found.
+- episode_events table: 3 rows; unauthorized test event ID not found.
+- episodes table: 3 rows.
+
+The row counts above are from the inspection time and may change if further tests are run.

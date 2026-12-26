@@ -1,0 +1,22 @@
+﻿SPRINT 6 - HMAC NEGATIVE TEST
+
+Endpoint:
+POST http://localhost:8080/events
+
+Test:
+Send a JSON request without X-Bank-Signature.
+
+Observed result:
+HTTP STATUS: 401
+PASS: Missing signature rejected.
+
+Implementation inspection:
+The /events handler reads the raw request body and verifies the bank signature before parsing JSON and processing the event.
+
+Database verification after the negative test:
+- No matching test event ID in event_inbox.
+- No matching test event ID in domain_evidence.
+- No matching test event ID in episode_events.
+
+Conclusion:
+The tested request without a signature was rejected and did not create the inspected event records.

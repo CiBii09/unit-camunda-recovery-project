@@ -1,0 +1,28 @@
+﻿SPRINT 6 - BACKEND TEST RESULTS
+
+Command:
+py -3 -m pytest .\backend\tests -q
+
+Result:
+254 passed, 1 warning in 15.74s
+
+Focused evidence tests:
+py -3 -m pytest .\backend\tests\test_episode_evidence_service.py .\backend\tests\test_event_processor_evidence.py -vv
+
+Result:
+10 passed in 1.82s
+
+Focused test coverage included:
+- Accepted event and episode recording
+- Evidence payload preservation
+- Same-event idempotency
+- Conflicting duplicate event ID
+- Older sequence does not overwrite latest episode
+- Sequence collision transaction rollback
+- Non-accepted event is not stored
+- Evidence persistence before Inbox PROCESSED
+- Evidence persistence failure moves event to SAFE_HOLD
+- Replayed evidence event persisted once
+
+Note:
+The full backend test run reported one Starlette/httpx deprecation warning. The test suite still completed successfully.

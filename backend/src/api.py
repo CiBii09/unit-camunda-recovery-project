@@ -19,6 +19,7 @@ from src.camunda_delivery_status_service import CamundaDeliveryStatusService
 from src.camunda_stop_publisher import CamundaStopPublishError, CamundaStopPublisher
 from src.dashboard_metrics_service import DashboardMetricsService
 from src.event_processor import EventProcessor
+from src.episode_evidence_service import EpisodeEvidenceService
 from src.event_inbox_service import EventInboxService
 from src.experiment_service import ExperimentService
 from src.help_queue_service import HelpQueueService
@@ -66,9 +67,19 @@ application_status_provider = ApplicationStatusProvider(
 
 event_inbox_service = EventInboxService()
 
+domain_evidence_db_path = os.getenv(
+    "DOMAIN_EVIDENCE_DB_PATH",
+    str(Path(__file__).resolve().parent.parent / "data" / "domain_evidence.db"),
+)
+
+episode_evidence_service = EpisodeEvidenceService(
+    db_path=domain_evidence_db_path
+)
+
 event_processor = EventProcessor(
     status_provider=application_status_provider,
     inbox_service=event_inbox_service,
+    episode_evidence_service=episode_evidence_service,
 )
 
 # Persistent Sprint 3 services.

@@ -14,11 +14,14 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import {
+  AUDIT_REASON_OPTIONS,
   AuditLogEntry,
+  AuditReasonCode,
   fetchSafetyAuditLogsApi,
   fetchSafetyStateFromApi,
   formatVietnamTime,
   getSafetyState,
+  getAuditReasonLabel,
   SAFETY_SYNC_EVENT,
   SafetyState,
   toggleKillSwitchApi,
@@ -45,9 +48,7 @@ interface MetricsPayload {
 }
 
 interface CamundaDeliveryStatus {
-  idempotencyKey: string;
-  processInstanceKey: number;
-  applicationId: string;
+  applicationRef: string;
   attemptNumber: number;
   status: string;
   blockReason?: string | null;
@@ -86,7 +87,7 @@ export const DashboardPage: React.FC = () => {
     type: 'KILL_SWITCH' | 'QUEUE_PAUSE';
     nextValue: boolean;
   } | null>(null);
-  const [controlReason, setControlReason] = useState<string>('');
+  const [controlReason, setControlReason] = useState<AuditReasonCode | ''>('');
   const [controlSubmitting, setControlSubmitting] = useState<boolean>(false);
   const [controlError, setControlError] = useState<string | null>(null);
 
@@ -218,8 +219,8 @@ export const DashboardPage: React.FC = () => {
 
   const handleConfirmSafetyChange = async () => {
     if (!confirmControl) return;
-    if (controlReason.trim().length < 10) {
-      setControlError('Vui lòng nhập lý do kiểm toán tối thiểu 10 ký tự (SEC 04).');
+    if (!controlReason) {
+      setControlError('Vui lòng chọn lý do kiểm toán (SEC 04).');
       return;
     }
 
@@ -452,34 +453,32 @@ export const DashboardPage: React.FC = () => {
             </div>
             <p className="text-xs text-slate-600">
               Per SEC 04 &amp; ARC 07, every operational stop or resume action requires an explicit audit
-              reason (min 10 chars) persisted to Backend Audit Trail.
+              a predefined audit reason code persisted to Backend Audit Trail.
             </p>
             <div>
               <div className="flex justify-between items-center mb-1">
-                <label className="text-[11px] font-bold text-slate-700">
+                <label htmlFor="dashboard-safety-audit-reason" className="text-[11px] font-bold text-slate-700">
                   Mandatory Audit Reason *
                 </label>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setControlReason(
-                      confirmControl.nextValue
-                        ? 'Tạm dừng khẩn cấp để kiểm tra an toàn kết nối Core Banking (OPS 02).'
-                        : 'Hoàn tất kiểm tra an toàn hệ thống, khôi phục vận hành bình thường.'
-                    )
-                  }
-                  className="text-[10px] text-blue-600 hover:underline font-semibold"
-                >
-                  + Điền mẫu chuẩn
-                </button>
               </div>
-              <textarea
-                rows={3}
+              <select
+                id="dashboard-safety-audit-reason"
                 value={controlReason}
-                onChange={(e) => setControlReason(e.target.value)}
-                placeholder="Nhập rõ lý do thực hiện thao tác kiểm soát an toàn (tối thiểu 10 ký tự)..."
+                onChange={(e) => {
+                  const selected = AUDIT_REASON_OPTIONS.find(
+                    (option) => option.value === e.target.value
+                  );
+                  setControlReason(selected?.value ?? '');
+                }}
                 className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500"
-              />
+              >
+                <option value="">Select an approved reason</option>
+                {AUDIT_REASON_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
               {controlError && (
                 <p className="text-[11px] text-red-600 font-semibold mt-1">{controlError}</p>
               )}
@@ -498,7 +497,7 @@ export const DashboardPage: React.FC = () => {
               </button>
               <button
                 onClick={handleConfirmSafetyChange}
-                disabled={controlSubmitting || controlReason.trim().length < 10}
+                disabled={controlSubmitting || !controlReason}
                 className="px-4 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 rounded-lg"
               >
                 {controlSubmitting ? 'Saving...' : 'Confirm & Log Audit'}
@@ -580,7 +579,6 @@ export const DashboardPage: React.FC = () => {
                     <th className="py-2 pr-3">Status</th>
                     <th className="py-2 pr-3">Application ID</th>
                     <th className="py-2 pr-3">Attempt</th>
-                    <th className="py-2 pr-3">Idempotency Key</th>
                     <th className="py-2 pr-3">Gateway</th>
                     <th className="py-2 pr-3">Reason</th>
                     <th className="py-2">Updated</th>
@@ -588,11 +586,12 @@ export const DashboardPage: React.FC = () => {
                 </thead>
                 <tbody>
                   {deliveryStatuses.map((delivery) => (
-                    <tr key={delivery.idempotencyKey} className="border-b border-slate-50">
+                    <tr key={`${delivery.applicationRef}:${delivery.attemptNumber}`} className="border-b border-slate-50">
                       <td className="py-2 pr-3 font-bold">{delivery.status}</td>
-                      <td className="py-2 pr-3 font-mono">{delivery.applicationId}</td>
+                      <td className="py-2 pr-3 font-mono">
+                        {delivery.applicationRef}
+                      </td>
                       <td className="py-2 pr-3">{delivery.attemptNumber}</td>
-                      <td className="py-2 pr-3 font-mono">{delivery.idempotencyKey}</td>
                       <td className="py-2 pr-3">
                         {delivery.deliveryStatus || delivery.gatewayStatus || '--'}
                       </td>
@@ -880,8 +879,8 @@ export const DashboardPage: React.FC = () => {
                       <td className="py-2.5 px-3 font-mono font-bold text-slate-800">
                         {log.opaqueRef}
                       </td>
-                      <td className="py-2.5 px-3 text-slate-600 max-w-xs truncate" title={log.reason}>
-                        {log.reason}
+                      <td className="py-2.5 px-3 text-slate-600 max-w-xs truncate" title={getAuditReasonLabel(log.reason)}>
+                        {getAuditReasonLabel(log.reason)}
                       </td>
                       <td className="py-2.5 px-3">
                         <span

@@ -61,6 +61,33 @@ def test_public_task_does_not_expose_private_event_data(
     assert "event" not in task
 
 
+def test_public_task_redacts_unrecognized_reason_text(
+    service, safe_hold_event, safe_hold_result
+):
+    safe_hold_result["reason"] = (
+        "SMS 0901234567: Your payment is overdue; CANARY_SMS_BODY"
+    )
+
+    task = service.create_task(safe_hold_event, safe_hold_result)
+
+    assert task["reason"] == "Staff intervention required"
+    assert "0901234567" not in str(task)
+    assert "CANARY_SMS_BODY" not in str(task)
+
+
+def test_public_task_exposes_opt_out_as_a_safe_boolean(
+    service, safe_hold_event, safe_hold_result
+):
+    safe_hold_event["opt_out"] = True
+    safe_hold_event["phoneNumber"] = "0901234567"
+
+    task = service.create_task(safe_hold_event, safe_hold_result)
+
+    assert task["opt_out"] is True
+    assert "phoneNumber" not in task
+    assert "0901234567" not in str(task)
+
+
 def test_duplicate_event_returns_existing_task(
     service, safe_hold_event, safe_hold_result
 ):
@@ -128,6 +155,34 @@ def test_retry_accepted_resolves_task(
     assert result["resolved"] is True
     assert result["task"]["status"] == "RESOLVED"
     assert result["retry_result"]["status"] == "ACCEPTED"
+
+
+def test_resolution_notes_and_retry_details_are_not_exposed(
+    service, safe_hold_event, safe_hold_result
+):
+    task = service.create_task(safe_hold_event, safe_hold_result)
+
+    result = service.resolve_task(
+        task["id"],
+        action="RETRY",
+        note="SMS 0901234567: CANARY_SMS_BODY",
+        retry_handler=lambda event: {
+            "status": "SAFE_HOLD",
+            "reason": "SMS 0901234567: CANARY_SMS_BODY",
+            "application_status": {
+                "record": {"phoneNumber": "0901234567"},
+            },
+        },
+    )
+
+    stored_task = service.get_task_internal(task["id"])
+    assert stored_task["resolution_note"] == "OTHER_OPERATIONAL_REVIEW"
+    assert result["retry_result"] == {
+        "status": "SAFE_HOLD",
+        "reason": "Staff intervention required",
+    }
+    assert "0901234567" not in str(result)
+    assert "CANARY_SMS_BODY" not in str(result)
 
 
 @pytest.mark.parametrize(

@@ -65,9 +65,20 @@ class ApplicationStatusProvider:
                     status TEXT NOT NULL,
                     updated_at TEXT NOT NULL,
                     version INTEGER NOT NULL CHECK(version >= 1),
+                    consent INTEGER,
                     PRIMARY KEY (bank, applicant_key, application_id)
                 )
             """)
+            columns = {
+                row[1]
+                for row in connection.execute(
+                    "PRAGMA table_info(application_status)"
+                ).fetchall()
+            }
+            if "consent" not in columns:
+                connection.execute(
+                    "ALTER TABLE application_status ADD COLUMN consent INTEGER"
+                )
 
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS applied_status_events (
@@ -97,14 +108,21 @@ class ApplicationStatusProvider:
             row = connection.execute(
                 """
                 SELECT bank, applicant_key, application_id,
-                       status, updated_at, version
+                       status, updated_at, version, consent
                 FROM application_status
                 WHERE bank = ? AND applicant_key = ? AND application_id = ?
                 """,
                 key,
             ).fetchone()
 
-        return dict(row) if row is not None else None
+        if row is None:
+            return None
+        record = dict(row)
+        if record["consent"] is not None:
+            record["consent"] = bool(record["consent"])
+        else:
+            record.pop("consent")
+        return record
 
     def update_status(self, record):
         """
@@ -158,6 +176,13 @@ class ApplicationStatusProvider:
             record["application_id"],
         )
         normalized_record = dict(record)
+        consent_value = record.get("consent")
+        if consent_value is None:
+            consent_value = record.get("sms_consent")
+        if consent_value is None:
+            consent_value = record.get("allow_sms")
+        if consent_value is not None and not isinstance(consent_value, bool):
+            raise ValueError("consent must be a boolean")
 
         if self.db_path is None:
             with self._lock:
@@ -193,14 +218,15 @@ class ApplicationStatusProvider:
                     """
                     INSERT INTO application_status (
                         bank, applicant_key, application_id,
-                        status, updated_at, version
+                        status, updated_at, version, consent
                     )
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(bank, applicant_key, application_id)
                     DO UPDATE SET
                         status = excluded.status,
                         updated_at = excluded.updated_at,
-                        version = excluded.version
+                        version = excluded.version,
+                        consent = excluded.consent
                     """,
                     (
                         record["bank"],
@@ -209,6 +235,7 @@ class ApplicationStatusProvider:
                         record["status"],
                         record["updated_at"],
                         record["version"],
+                        None if consent_value is None else int(consent_value),
                     ),
                 )
 

@@ -6,6 +6,36 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
+SAFE_PUBLIC_REASONS = {
+    "Application status data is stale",
+    "Application status is stale",
+    "Application status record is missing",
+    "Application status not found",
+    "Application status provider unavailable",
+    "Event is waiting for missing application sequence",
+    "Event validation failed",
+    "Event has already been processed or claimed",
+    "Event has already been processed",
+    "Rejection event was already applied",
+    "Unable to verify rejection event ledger",
+    "Failed to apply rejection event",
+    "Application rejection event applied",
+    "Event passed all processing checks",
+    "OPT_OUT_ACTIVE: Demo applicant opted out; retry is prohibited.",
+    "STALE_DATA: Demo event is older than the allowed freshness window.",
+    "Demo: recent applicant step submitted; staff can test Retry and Cancel.",
+    "Demo: recent applicant action awaiting staff review; test Retry and Cancel.",
+    "Demo worker failure: inspect worker logs before starting a new process.",
+    "Camunda worker failure requires operator review",
+}
+SAFE_RESOLUTION_NOTES = {
+    "RETRY_APPROVED_AFTER_REVIEW",
+    "OPT_OUT_CONFIRMED_CANCEL",
+    "DATA_REQUIRES_CORRECTION",
+    "OTHER_OPERATIONAL_REVIEW",
+}
+
+
 def utc_now():
     return datetime.now(timezone.utc).isoformat()
 
@@ -149,9 +179,7 @@ class HelpQueueService:
         opaque_ref = "REF-" + uuid.uuid4().hex[:12].upper()
 
         reason = result.get("reason") or "Staff intervention required"
-
-        if not isinstance(reason, str):
-            reason = "Staff intervention required"
+        reason = self._safe_public_reason(reason)
 
         data_updated_at = self._extract_data_updated_at(result)
 
@@ -258,6 +286,11 @@ class HelpQueueService:
 
         if not isinstance(note, str):
             raise ValueError("note must be a string")
+        safe_note = (
+            note if note in SAFE_RESOLUTION_NOTES
+            else "OTHER_OPERATIONAL_REVIEW" if note.strip()
+            else ""
+        )
 
         task = self.get_task_internal(task_id)
 
@@ -284,7 +317,7 @@ class HelpQueueService:
                         updated_at = ?
                     WHERE task_id = ? AND status = 'OPEN'
                     """,
-                    (note, now, task_id),
+                    (safe_note, now, task_id),
                 )
 
             updated_task = self.get_task_internal(task_id)
@@ -314,7 +347,7 @@ class HelpQueueService:
             new_status = "OPEN"
             resolved = False
 
-        reason = retry_result.get("reason", "Retry completed")
+        reason = self._safe_public_reason(retry_result.get("reason", "Retry completed"))
 
         with self._connect() as connection:
             connection.execute(
@@ -330,9 +363,9 @@ class HelpQueueService:
                 """,
                 (
                     new_status,
-                    str(reason),
+                    reason,
                     data_updated_at,
-                    note,
+                    safe_note,
                     retry_status,
                     now,
                     task_id,
@@ -345,7 +378,10 @@ class HelpQueueService:
             "task": self._public_task(updated_task),
             "action": "RETRY",
             "resolved": resolved,
-            "retry_result": retry_result,
+            "retry_result": {
+                "status": retry_status,
+                "reason": reason,
+            },
             "reason": (
                 "Task resolved after successful retry"
                 if resolved
@@ -354,18 +390,47 @@ class HelpQueueService:
         }
 
     @staticmethod
+    def _safe_public_reason(reason):
+        if isinstance(reason, str):
+            reason_upper = reason.upper()
+            if any(
+                marker in reason_upper
+                for marker in ("OPT_OUT", "OPT-OUT", "DO_NOT_CONTACT", "SUPPRESSED")
+            ):
+                return "OPT_OUT_ACTIVE: Contact preference opted out; retry is prohibited."
+            if reason in SAFE_PUBLIC_REASONS:
+                return reason
+        return "Staff intervention required"
+
+    @staticmethod
     def _public_task(row):
         if row is None:
             return None
 
         task = dict(row)
+        event = task.get("event")
+        if not isinstance(event, dict):
+            event = json.loads(task["event_json"])
+        preference = str(
+            event.get("contact_preference")
+            or event.get("preference")
+            or event.get("sms_preference")
+            or ""
+        ).strip().upper()
+        opted_out = (
+            event.get("opt_out") is True
+            or event.get("sms_opt_in") is False
+            or event.get("allow_contact") is False
+            or preference in {"OPT_OUT", "OPT-OUT", "DO_NOT_CONTACT", "NONE"}
+        )
 
         return {
             "id": task["task_id"],
             "opaqueRef": task["opaque_ref"],
             "name": task["event_type"],
             "event_type": task["event_type"],
-            "reason": task["reason"],
+            "reason": HelpQueueService._safe_public_reason(task["reason"]),
+            "opt_out": opted_out,
             "status": task["status"],
             "created_at": task["created_at"],
             "updated_at": task["updated_at"],

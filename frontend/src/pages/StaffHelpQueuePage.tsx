@@ -23,14 +23,26 @@ import {
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
 
 type QueueFilterStatus = 'OPEN' | 'RESOLVED' | 'CANCELLED' | 'ALL';
+type ResolutionReasonCode =
+  | 'RETRY_APPROVED_AFTER_REVIEW'
+  | 'OPT_OUT_CONFIRMED_CANCEL'
+  | 'DATA_REQUIRES_CORRECTION'
+  | 'OTHER_OPERATIONAL_REVIEW';
+
+const RESOLUTION_REASON_OPTIONS: Array<{
+  value: ResolutionReasonCode;
+  label: string;
+}> = [
+  { value: 'RETRY_APPROVED_AFTER_REVIEW', label: 'Data reviewed; retry approved' },
+  { value: 'OPT_OUT_CONFIRMED_CANCEL', label: 'Opt-out confirmed; cancel task' },
+  { value: 'DATA_REQUIRES_CORRECTION', label: 'Data correction required' },
+  { value: 'OTHER_OPERATIONAL_REVIEW', label: 'Other operational review' },
+];
 
 interface HelpQueueTask {
   task_id?: string;
   id?: string;
-  opaque_reference?: string;
-  applicant_ref?: string;
-  applicant_key?: string;
-  application_id?: string;
+  opaqueRef?: string;
   masked_phone?: string;
   phone?: string;
   contact_route?: string;
@@ -46,13 +58,10 @@ interface HelpQueueTask {
   created_at?: string;
   updated_at?: string;
   resolved_at?: string;
-  resolution_note?: string;
 }
 
 interface CamundaDeliveryStatus {
-  idempotencyKey: string;
-  processInstanceKey: number;
-  applicationId: string;
+  applicationRef: string;
   attemptNumber: number;
   status: string;
   blockReason?: string | null;
@@ -79,7 +88,7 @@ export const StaffHelpQueuePage: React.FC = () => {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
-  const [note, setNote] = useState<string>('');
+  const [note, setNote] = useState<ResolutionReasonCode | ''>('');
   const [feedback, setFeedback] = useState<FeedbackBanner | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [safety, setSafety] = useState<SafetyState>(() => getSafetyState());
@@ -113,14 +122,7 @@ export const StaffHelpQueuePage: React.FC = () => {
 
   const getOpaqueRef = (task: HelpQueueTask | null): string => {
     if (!task) return '--';
-    const rawRef =
-      task.opaque_reference ||
-      task.applicant_ref ||
-      task.applicant_key;
-    if (rawRef) return rawRef;
-    if (task.application_id) {
-      return `REF-${task.application_id.slice(-6).toUpperCase()}`;
-    }
+    if (task.opaqueRef) return task.opaqueRef;
     const id = getTaskId(task);
     return id ? `REF-${id.slice(0, 8).toUpperCase()}` : '--';
   };
@@ -257,10 +259,10 @@ export const StaffHelpQueuePage: React.FC = () => {
       return;
     }
 
-    if (!note.trim()) {
+    if (!note) {
       setFeedback({
         type: 'error',
-        message: 'Vui lòng nhập ghi chú xác minh lý do trước khi xử lý ca lỗi (CAM 05 / SEC 04).',
+        message: 'Vui lòng chọn lý do xử lý trước khi tiếp tục (CAM 05 / SEC 04).',
       });
       return;
     }
@@ -274,7 +276,7 @@ export const StaffHelpQueuePage: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action,
-          note: note.trim(),
+          note,
         }),
       });
 
@@ -360,7 +362,7 @@ export const StaffHelpQueuePage: React.FC = () => {
           <div className="grid gap-2 md:grid-cols-2">
             {deliveryStatuses.map((delivery) => (
               <div
-                key={delivery.idempotencyKey}
+                key={`${delivery.applicationRef}:${delivery.attemptNumber}`}
                 className="min-w-0 rounded-lg border border-slate-100 bg-slate-50 p-2.5 text-[10px]"
               >
                 <div className="flex justify-between gap-2">
@@ -368,9 +370,8 @@ export const StaffHelpQueuePage: React.FC = () => {
                   <span className="text-slate-400">{formatVietnamTime(delivery.updatedAt)}</span>
                 </div>
                 <div className="mt-1 truncate font-mono text-slate-600">
-                  {delivery.applicationId} · attempt {delivery.attemptNumber}
+                  {delivery.applicationRef} · attempt {delivery.attemptNumber}
                 </div>
-                <div className="truncate font-mono text-slate-500">{delivery.idempotencyKey}</div>
                 {(delivery.deliveryStatus || delivery.gatewayStatus) && (
                   <div className="mt-1 text-slate-600">
                     Gateway: {delivery.deliveryStatus || delivery.gatewayStatus}
@@ -644,14 +645,24 @@ export const StaffHelpQueuePage: React.FC = () => {
               <label className="block text-[11px] font-bold text-slate-700 mb-1">
                 Operator Resolution Note &amp; Evidence (Required for Audit Log) *
               </label>
-              <textarea
-                rows={2}
+              <select
                 value={note}
-                onChange={(e) => setNote(e.target.value)}
+                onChange={(e) => {
+                  const selected = RESOLUTION_REASON_OPTIONS.find(
+                    (option) => option.value === e.target.value
+                  );
+                  setNote(selected?.value ?? '');
+                }}
                 disabled={!selectedTask || !isTaskOpen || isSystemBlocked}
-                placeholder="Nhập lý do xử lý (ví dụ: Đã đối chiếu trạng thái hồ sơ trên Core Banking, cho phép gửi lại sự kiện)..."
                 className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 disabled:bg-slate-100"
-              />
+              >
+                <option value="">Select an approved resolution reason</option>
+                {RESOLUTION_REASON_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="flex items-center gap-3">
@@ -720,14 +731,6 @@ export const StaffHelpQueuePage: React.FC = () => {
                     {selectedTask.source || 'BANK_EVENT_STREAM'}
                   </span>
                 </div>
-                {selectedTask.resolution_note && (
-                  <div>
-                    <span className="font-bold text-emerald-700">Recorded Resolution: </span>
-                    <span className="text-slate-700">
-                      {maskSensitiveText(selectedTask.resolution_note)}
-                    </span>
-                  </div>
-                )}
               </div>
             )}
           </div>

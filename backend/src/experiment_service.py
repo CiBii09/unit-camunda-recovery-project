@@ -351,6 +351,31 @@ class ExperimentService:
             "reason": "Stable applicant-level assignment retrieved",
         }
 
+    def add_opt_out(self, applicant_key, now=None):
+        if not isinstance(applicant_key, str) or not applicant_key.strip():
+            return False
+
+        try:
+            current_time = self._utc_now(now)
+        except Exception:
+            return False
+
+        conn = None
+        try:
+            conn = self._connect()
+            return holdout.add_suppression(
+                conn,
+                applicant_key,
+                reason="OPT_OUT",
+                source="sms_stop",
+                now=self._holdout_time(current_time),
+            )
+        except Exception:
+            return False
+        finally:
+            if conn is not None:
+                conn.close()
+
     def check_before_dispatch(
         self, bank, applicant_key, application_id, now=None
     ):
@@ -383,6 +408,20 @@ class ExperimentService:
             return {
                 "allowed_for_next_gates": False,
                 "reason": f"BLOCK_APPLICATION_STATUS:{status}",
+            }
+
+        record = status_result["record"]
+        consent_value = record.get("consent")
+        if consent_value is None:
+            consent_value = record.get("sms_consent")
+        if consent_value is None:
+            consent_value = record.get("allow_sms")
+
+        if consent_value is not True:
+            return {
+                "allowed_for_next_gates": False,
+                "reason": "BLOCK_CONSENT_MISSING",
+                "application_status": status,
             }
 
         conn = None

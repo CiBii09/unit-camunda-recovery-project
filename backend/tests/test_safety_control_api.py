@@ -20,7 +20,7 @@ def test_safety_state_persists_and_kill_switch_forces_queue_pause(client):
         "/api/v1/safety/kill-switch",
         json={
             "enabled": True,
-            "reason": "Gateway error threshold exceeded",
+            "reason": "EMERGENCY_SAFETY_REVIEW",
             "operatorId": "operator-1",
         },
     )
@@ -37,7 +37,7 @@ def test_safety_state_persists_and_kill_switch_forces_queue_pause(client):
         "/api/v1/safety/queue-pause",
         json={
             "paused": False,
-            "reason": "Attempt to resume while kill-switch is active",
+            "reason": "CORE_BANKING_RECONCILIATION",
             "operatorId": "operator-1",
         },
     )
@@ -50,7 +50,7 @@ def test_safety_state_persists_and_kill_switch_forces_queue_pause(client):
         "/api/v1/safety/kill-switch",
         json={
             "enabled": False,
-            "reason": "Controlled reset",
+            "reason": "SYSTEM_RECOVERY_COMPLETE",
             "operatorId": "operator-1",
         },
     )
@@ -63,7 +63,7 @@ def test_safety_state_persists_and_kill_switch_forces_queue_pause(client):
         "/api/v1/safety/queue-pause",
         json={
             "paused": False,
-            "reason": "Resume after reset",
+            "reason": "SYSTEM_RECOVERY_COMPLETE",
             "operatorId": "operator-1",
         },
     )
@@ -75,7 +75,7 @@ def test_safety_control_changes_are_audited(client):
         "/api/v1/safety/queue-pause",
         json={
             "paused": True,
-            "reason": "Pause for reconciliation",
+            "reason": "CORE_BANKING_RECONCILIATION",
             "operatorId": "operator-2",
         },
     )
@@ -87,6 +87,53 @@ def test_safety_control_changes_are_audited(client):
     assert audit.json()["total"] == 1
     assert audit.json()["logs"][0]["auditLogId"] == response.json()["auditLogId"]
     assert audit.json()["logs"][0]["actionType"] == "QUEUE_PAUSED"
+    assert audit.json()["logs"][0]["reason"] == "CORE_BANKING_RECONCILIATION"
+
+
+def test_safety_controls_store_only_safe_reason_codes(client):
+    response = client.post(
+        "/api/v1/safety/queue-pause",
+        json={
+            "paused": True,
+            "reason": "SMS 0901234567: Your payment is overdue",
+            "operatorId": "operator-2",
+        },
+    )
+
+    audit = client.get("/api/v1/safety/audit-logs")
+
+    assert response.status_code == 200
+    assert audit.json()["total"] == 1
+    assert audit.json()["logs"][0]["reason"] == "OTHER_OPERATIONAL_CONTROL"
+    assert "0901234567" not in audit.text
+    assert "Your payment is overdue" not in audit.text
+
+
+def test_existing_free_text_audit_reasons_are_redacted(tmp_path):
+    db_path = tmp_path / "legacy-safety-controls.db"
+    service = SafetyControlService(db_path)
+    with service._connect() as connection:
+        connection.execute(
+            """
+            INSERT INTO safety_audit_logs (
+                audit_log_id, action_type, actor, reason, timestamp
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                "AUD-LEGACY",
+                "QUEUE_PAUSED",
+                "operator-legacy",
+                "SMS 0901234567: Your payment is overdue",
+                "2026-12-26T00:00:00+00:00",
+            ),
+        )
+
+    migrated = SafetyControlService(db_path).get_audit_logs()
+
+    assert migrated["logs"][0]["reason"] == "LEGACY_REASON_REDACTED"
+    assert "0901234567" not in str(migrated)
+    assert "Your payment is overdue" not in str(migrated)
 
 
 def test_safety_control_rejects_missing_or_invalid_fields(client):

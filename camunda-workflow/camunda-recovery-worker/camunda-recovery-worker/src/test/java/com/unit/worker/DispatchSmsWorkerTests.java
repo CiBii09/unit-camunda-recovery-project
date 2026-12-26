@@ -63,7 +63,7 @@ class DispatchSmsWorkerTests {
         worker.handleJob(client, job);
 
         InOrder order = inOrder(suppressionClient, smsGatewayClient);
-        order.verify(suppressionClient).checkBeforeDispatch(
+        order.verify(suppressionClient, times(2)).checkBeforeDispatch(
                 "opaque-ref-123", "BANK_A", "APP-1");
         order.verify(smsGatewayClient).send(
                 "req-1", 3, "+15550000000", "Reminder");
@@ -122,6 +122,49 @@ class DispatchSmsWorkerTests {
                 eq(IDEMPOTENCY_KEY), anyString(),
                 org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
                         variables -> "SUPPRESSED".equals(variables.get("status"))));
+    }
+
+    @Test
+    void optOutDetectedAtFinalGateReleasesQuotaWithoutSending() {
+        IdempotencyStore store = mock(IdempotencyStore.class);
+        WorkerRetryPolicy retryPolicy = retryPolicy();
+        SuppressionClient suppressionClient = mock(SuppressionClient.class);
+        SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
+        CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
+        SafetyControlClient safetyControlClient = mock(SafetyControlClient.class);
+        WorkerQuotaClient quotaClient = mockQuotaClient();
+
+        when(store.claim(eq(IDEMPOTENCY_KEY), anyString()))
+                        .thenReturn(IdempotencyStore.ClaimResult.CLAIMED);
+        when(suppressionClient.checkBeforeDispatch(
+                        "opaque-ref-123", "BANK_A", "APP-1"))
+                        .thenReturn(
+                                new SuppressionClient.Decision(
+                                        true, "ALLOW_PASS_TO_NEXT_GATES"),
+                                new SuppressionClient.Decision(
+                                        false, "BLOCK_SUPPRESSED:OPT_OUT"));
+        allowSafety(safetyControlClient);
+        allowCustomerPayload(customerContactClient);
+
+        DispatchSmsWorker worker = worker(
+                        store, retryPolicy, suppressionClient,
+                        smsGatewayClient, customerContactClient,
+                        safetyControlClient, quotaClient);
+
+        JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
+        worker.handleJob(client, activatedJob());
+
+        verify(suppressionClient, times(2)).checkBeforeDispatch(
+                        "opaque-ref-123", "BANK_A", "APP-1");
+        verify(quotaClient).confirmNotSent(RESERVATION_KEY);
+        verify(store, never()).markSideEffectStarted(
+                        eq(IDEMPOTENCY_KEY), anyString());
+        verify(smsGatewayClient, never()).send(
+                        anyString(), anyInt(), anyString(), anyString());
+        verify(store).markCompleted(
+                        eq(IDEMPOTENCY_KEY), anyString(),
+                        org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
+                                variables -> "SUPPRESSED".equals(variables.get("status"))));
     }
 
     @Test
@@ -404,7 +447,7 @@ class DispatchSmsWorkerTests {
     private void allowSuppression(SuppressionClient client) {
         when(client.checkBeforeDispatch(
                 "opaque-ref-123", "BANK_A", "APP-1"))
-                .thenReturn(new SuppressionClient.Decision(
+                .thenAnswer(invocation -> new SuppressionClient.Decision(
                         true, "ALLOW_PASS_TO_NEXT_GATES"));
     }
 

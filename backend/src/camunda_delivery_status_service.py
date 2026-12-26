@@ -1,4 +1,5 @@
 import sqlite3
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -54,6 +55,26 @@ class CamundaDeliveryStatusService:
                 CREATE INDEX IF NOT EXISTS idx_camunda_delivery_updated
                 ON camunda_delivery_status(updated_at DESC)
             """)
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS camunda_application_refs (
+                    application_id TEXT PRIMARY KEY,
+                    opaque_ref TEXT NOT NULL UNIQUE
+                )
+            """)
+            existing_applications = connection.execute("""
+                SELECT DISTINCT status.application_id
+                FROM camunda_delivery_status AS status
+                LEFT JOIN camunda_application_refs AS refs
+                    ON refs.application_id = status.application_id
+                WHERE refs.application_id IS NULL
+            """).fetchall()
+            for row in existing_applications:
+                connection.execute("""
+                    INSERT OR IGNORE INTO camunda_application_refs (
+                        application_id, opaque_ref
+                    )
+                    VALUES (?, ?)
+                """, (row["application_id"], f"REF-{uuid.uuid4().hex.upper()}"))
 
     def record_status(self, report):
         if not isinstance(report, dict):
@@ -82,6 +103,12 @@ class CamundaDeliveryStatusService:
 
         now = datetime.now(timezone.utc).isoformat()
         with self._connect() as connection:
+            connection.execute("""
+                INSERT OR IGNORE INTO camunda_application_refs (
+                    application_id, opaque_ref
+                )
+                VALUES (?, ?)
+            """, (application_id, f"REF-{uuid.uuid4().hex.upper()}"))
             connection.execute(
                 """
                 INSERT INTO camunda_delivery_status (
@@ -136,7 +163,13 @@ class CamundaDeliveryStatusService:
                 ),
             )
             row = connection.execute(
-                "SELECT * FROM camunda_delivery_status WHERE idempotency_key = ?",
+                """
+                SELECT status.*, refs.opaque_ref
+                FROM camunda_delivery_status AS status
+                JOIN camunda_application_refs AS refs
+                    ON refs.application_id = status.application_id
+                WHERE status.idempotency_key = ?
+                """,
                 (idempotency_key,),
             ).fetchone()
 
@@ -148,8 +181,11 @@ class CamundaDeliveryStatusService:
         with self._connect() as connection:
             rows = connection.execute(
                 """
-                SELECT * FROM camunda_delivery_status
-                ORDER BY updated_at DESC, idempotency_key
+                SELECT status.*, refs.opaque_ref
+                FROM camunda_delivery_status AS status
+                JOIN camunda_application_refs AS refs
+                    ON refs.application_id = status.application_id
+                ORDER BY status.updated_at DESC, status.idempotency_key
                 LIMIT ?
                 """,
                 (limit,),
@@ -176,14 +212,11 @@ class CamundaDeliveryStatusService:
     @staticmethod
     def _public_status(row):
         return {
-            "idempotencyKey": row["idempotency_key"],
-            "processInstanceKey": row["process_instance_key"],
-            "applicationId": row["application_id"],
+            "applicationRef": row["opaque_ref"],
             "attemptNumber": row["attempt_number"],
             "status": row["status"],
             "blockReason": row["block_reason"],
             "gatewayStatus": row["gateway_status"],
-            "gatewayMessageId": row["gateway_message_id"],
             "deliveryStatus": row["delivery_status"],
             "sentAt": row["sent_at"],
             "updatedAt": row["updated_at"],

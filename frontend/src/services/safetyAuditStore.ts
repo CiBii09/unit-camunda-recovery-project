@@ -2,6 +2,27 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
 
 export const SAFETY_SYNC_EVENT = 'bank-ai-06-safety-sync';
 
+export const AUDIT_REASON_OPTIONS = [
+  {
+    value: 'EMERGENCY_SAFETY_REVIEW',
+    label: 'Emergency safety review',
+  },
+  {
+    value: 'CORE_BANKING_RECONCILIATION',
+    label: 'Core Banking reconciliation',
+  },
+  {
+    value: 'SYSTEM_RECOVERY_COMPLETE',
+    label: 'System recovery completed',
+  },
+  {
+    value: 'OTHER_OPERATIONAL_CONTROL',
+    label: 'Other operational control',
+  },
+] as const;
+
+export type AuditReasonCode = (typeof AUDIT_REASON_OPTIONS)[number]['value'];
+
 export interface SafetyState {
   globalKillSwitch: boolean;
   queuePaused: boolean;
@@ -18,6 +39,11 @@ export interface AuditLogEntry {
   opaqueRef: string;
   reason: string;
   outcome: 'SUCCESS' | 'BLOCKED' | 'FAILED' | string;
+}
+
+export function getAuditReasonLabel(reason: string): string {
+  return AUDIT_REASON_OPTIONS.find((option) => option.value === reason)?.label
+    || (reason === 'LEGACY_REASON_REDACTED' ? 'Historical reason redacted' : 'Audit reason');
 }
 
 let cachedSafetyState: SafetyState = {
@@ -93,7 +119,7 @@ export async function fetchSafetyStateFromApi(): Promise<SafetyState> {
 
 export async function toggleKillSwitchApi(
   enabled: boolean,
-  reason: string,
+  reason: AuditReasonCode,
   operatorId = 'INT 04 Operator'
 ): Promise<SafetyState> {
   const res = await fetch(`${API_BASE}/api/v1/safety/kill-switch`, {
@@ -115,7 +141,7 @@ export async function toggleKillSwitchApi(
 
 export async function toggleQueuePauseApi(
   paused: boolean,
-  reason: string,
+  reason: AuditReasonCode,
   operatorId = 'INT 04 Operator'
 ): Promise<SafetyState> {
   const res = await fetch(`${API_BASE}/api/v1/safety/queue-pause`, {

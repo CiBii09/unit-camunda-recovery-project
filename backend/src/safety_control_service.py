@@ -5,6 +5,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
+AUDIT_REASON_CODES = {
+    "EMERGENCY_SAFETY_REVIEW",
+    "CORE_BANKING_RECONCILIATION",
+    "SYSTEM_RECOVERY_COMPLETE",
+    "OTHER_OPERATIONAL_CONTROL",
+}
+LEGACY_REASON_REDACTED = "LEGACY_REASON_REDACTED"
+
+
 def utc_now():
     return datetime.now(timezone.utc).isoformat()
 
@@ -62,6 +71,20 @@ class SafetyControlService:
                     timestamp TEXT NOT NULL
                 )
             """)
+            legacy_rows = connection.execute("""
+                SELECT audit_log_id, reason
+                FROM safety_audit_logs
+            """).fetchall()
+            for row in legacy_rows:
+                if (
+                    row["reason"] not in AUDIT_REASON_CODES
+                    and row["reason"] != LEGACY_REASON_REDACTED
+                ):
+                    connection.execute("""
+                        UPDATE safety_audit_logs
+                        SET reason = ?
+                        WHERE audit_log_id = ?
+                    """, (LEGACY_REASON_REDACTED, row["audit_log_id"]))
 
     @staticmethod
     def _state_payload(row):
@@ -86,6 +109,9 @@ class SafetyControlService:
 
     def set_kill_switch(self, enabled, reason, operator_id):
         now = utc_now()
+        reason_code = (
+            reason if reason in AUDIT_REASON_CODES else "OTHER_OPERATIONAL_CONTROL"
+        )
         action_type = (
             "KILL_SWITCH_ENABLED" if enabled else "KILL_SWITCH_DISABLED"
         )
@@ -107,7 +133,7 @@ class SafetyControlService:
                 WHERE singleton_id = 1
             """, (int(enabled), int(queue_paused), operator_id, now))
             audit_log_id = self._append_audit(
-                connection, action_type, operator_id, reason, now
+                connection, action_type, operator_id, reason_code, now
             )
             row = connection.execute("""
                 SELECT kill_switch_active, queue_paused,
@@ -125,6 +151,9 @@ class SafetyControlService:
 
     def set_queue_paused(self, paused, reason, operator_id):
         now = utc_now()
+        reason_code = (
+            reason if reason in AUDIT_REASON_CODES else "OTHER_OPERATIONAL_CONTROL"
+        )
 
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -148,7 +177,7 @@ class SafetyControlService:
                 WHERE singleton_id = 1
             """, (int(effective_paused), operator_id, now))
             audit_log_id = self._append_audit(
-                connection, action_type, operator_id, reason, now
+                connection, action_type, operator_id, reason_code, now
             )
             row = connection.execute("""
                 SELECT kill_switch_active, queue_paused,
@@ -166,6 +195,9 @@ class SafetyControlService:
 
     @staticmethod
     def _append_audit(connection, action_type, actor, reason, timestamp):
+        if reason not in AUDIT_REASON_CODES:
+            raise ValueError("reason must be an approved audit reason code")
+
         audit_log_id = f"AUD-{uuid.uuid4().hex[:16].upper()}"
         connection.execute("""
             INSERT INTO safety_audit_logs (

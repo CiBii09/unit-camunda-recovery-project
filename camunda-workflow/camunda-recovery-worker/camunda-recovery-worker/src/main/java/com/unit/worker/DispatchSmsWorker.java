@@ -195,6 +195,28 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
                     safetyStatus, "SAFETY_CONTROL_BLOCKED", idempotencyKey);
         }
 
+        try {
+            decision = suppressionClient.checkBeforeDispatch(
+                    assignmentRef, bank, applicationId);
+        } catch (Exception e) {
+            confirmNotSentBestEffort(reservationKey);
+            return safeHoldReason(
+                    "SUPPRESSION_CHECK_UNAVAILABLE", safetyStatus, idempotencyKey);
+        }
+
+        if (decision == null) {
+            confirmNotSentBestEffort(reservationKey);
+            return safeHoldReason(
+                    "SUPPRESSION_DECISION_UNAVAILABLE", safetyStatus, idempotencyKey);
+        }
+
+        if (!decision.allowedForNextGates()) {
+            confirmNotSentBestEffort(reservationKey);
+            return WorkerResult.completed(Map.of(
+                    "status", "SUPPRESSED",
+                    "blockReason", "SUPPRESSION_BLOCKED"));
+        }
+
         markSideEffectStarted(idempotencyKey, claimToken);
 
         SmsGatewayClient.GatewayReceipt receipt;

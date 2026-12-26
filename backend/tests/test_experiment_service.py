@@ -17,6 +17,7 @@ def make_service(tmp_path, status="STARTED", updated_at=None):
         "applicant_key": "APP_TEST",
         "application_id": "APPLICATION_TEST",
         "status": status,
+        "consent": True,
         "updated_at": (updated_at or now).isoformat(),
         "version": 1,
     })
@@ -50,6 +51,7 @@ def test_eligible_status_gets_stable_assignment(tmp_path):
         "applicant_key": "APP_TEST",
         "application_id": "APPLICATION_SECOND",
         "status": "PROGRESSING",
+        "consent": True,
         "updated_at": now.isoformat(),
         "version": 1,
     })
@@ -112,6 +114,7 @@ def test_control_is_blocked_before_next_gates(tmp_path):
         "applicant_key": applicant_key,
         "application_id": "APPLICATION_TEST",
         "status": "STARTED",
+        "consent": True,
         "updated_at": now.isoformat(),
         "version": 1,
     })
@@ -138,6 +141,7 @@ def test_treatment_passes_only_holdout_gate(tmp_path):
         "applicant_key": applicant_key,
         "application_id": "APPLICATION_TEST",
         "status": "PROGRESSING",
+        "consent": True,
         "updated_at": now.isoformat(),
         "version": 1,
     })
@@ -164,6 +168,7 @@ def test_treatment_with_suppression_is_blocked(tmp_path):
         "applicant_key": applicant_key,
         "application_id": "APPLICATION_TEST",
         "status": "STARTED",
+        "consent": True,
         "updated_at": now.isoformat(),
         "version": 1,
     })
@@ -192,6 +197,32 @@ def test_treatment_with_suppression_is_blocked(tmp_path):
     assert "BLOCK_SUPPRESSED" in decision["reason"]
 
 
+def test_missing_consent_is_blocked_fail_closed(tmp_path):
+    service, provider, now = make_service(tmp_path)
+    applicant_key = key_for_arm(service, "TREATMENT")
+
+    provider.update_status({
+        "bank": "BANK_A",
+        "applicant_key": applicant_key,
+        "application_id": "APPLICATION_TEST",
+        "status": "STARTED",
+        "consent": False,
+        "updated_at": now.isoformat(),
+        "version": 1,
+    })
+
+    service.assign_if_eligible(
+        "BANK_A", applicant_key, "APPLICATION_TEST", now
+    )
+
+    decision = service.check_before_dispatch(
+        "BANK_A", applicant_key, "APPLICATION_TEST", now
+    )
+
+    assert decision["allowed_for_next_gates"] is False
+    assert decision["reason"] == "BLOCK_CONSENT_MISSING"
+
+
 def test_short_secret_is_rejected(tmp_path):
     provider = ApplicationStatusProvider()
 
@@ -214,6 +245,7 @@ def test_assignment_ref_is_stable_across_applications(tmp_path):
         "applicant_key": "APP_TEST",
         "application_id": "APPLICATION_SECOND",
         "status": "PROGRESSING",
+        "consent": True,
         "updated_at": now.isoformat(),
         "version": 1,
     })
@@ -242,6 +274,7 @@ def test_dispatch_by_ref_allows_treatment(tmp_path):
         "applicant_key": applicant_key,
         "application_id": "APPLICATION_TEST",
         "status": "STARTED",
+        "consent": True,
         "updated_at": now.isoformat(),
         "version": 1,
     })
@@ -270,6 +303,7 @@ def test_dispatch_by_ref_blocks_control(tmp_path):
         "applicant_key": applicant_key,
         "application_id": "APPLICATION_TEST",
         "status": "STARTED",
+        "consent": True,
         "updated_at": now.isoformat(),
         "version": 1,
     })
@@ -312,6 +346,7 @@ def test_dispatch_by_ref_rejects_bank_mismatch(tmp_path):
         "applicant_key": applicant_key,
         "application_id": "APPLICATION_TEST",
         "status": "STARTED",
+        "consent": True,
         "updated_at": now.isoformat(),
         "version": 1,
     })
@@ -340,6 +375,7 @@ def test_dispatch_by_ref_rechecks_current_application(tmp_path):
         "applicant_key": applicant_key,
         "application_id": "APPLICATION_TEST",
         "status": "STARTED",
+        "consent": True,
         "updated_at": now.isoformat(),
         "version": 1,
     })
@@ -368,6 +404,7 @@ def test_dispatch_by_ref_blocks_status_that_becomes_stale(tmp_path):
         "applicant_key": applicant_key,
         "application_id": "APPLICATION_TEST",
         "status": "STARTED",
+        "consent": True,
         "updated_at": now.isoformat(),
         "version": 1,
     })

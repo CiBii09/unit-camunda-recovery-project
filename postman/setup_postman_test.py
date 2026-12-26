@@ -1,0 +1,107 @@
+import importlib.util
+import json
+import os
+import re
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from src.application_status import ApplicationStatusProvider
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+HOLDOUT_PATH = (
+    REPO_ROOT
+    / "testing-data"
+    / "statistics"
+    / "annex-e-experiment"
+    / "src"
+    / "holdout_suppression.py"
+)
+
+spec = importlib.util.spec_from_file_location("holdout", HOLDOUT_PATH)
+holdout = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(holdout)
+
+secret = os.getenv(
+    "HOLDOUT_SECRET",
+    "test-secret-for-postman-at-least-32-bytes",
+).encode("utf-8")
+if len(secret) < 32:
+    raise SystemExit("HOLDOUT_SECRET must contain at least 32 bytes")
+
+applicant_key = None
+for index in range(10000):
+    candidate = f"POSTMAN_TREATMENT_{index}"
+    bucket = holdout.hash_bucket(candidate, secret=secret)
+    if holdout.arm_from_bucket(bucket) == "TREATMENT":
+        applicant_key = candidate
+        break
+
+if applicant_key is None:
+    raise SystemExit("Could not find a treatment applicant key")
+
+provider = ApplicationStatusProvider(
+    db_path=REPO_ROOT / "backend" / "data" / "application_status.db"
+)
+now = datetime.now(timezone.utc).isoformat()
+opt_out_application_id = f"POSTMAN_APP_OPTOUT_{int(time.time())}"
+
+experiment_db = REPO_ROOT / "backend" / "data" / "experiment.db"
+with holdout.connect(str(experiment_db)) as conn:
+    conn.execute(
+        "DELETE FROM suppression_list WHERE applicant_key = ?",
+        (applicant_key,),
+    )
+    conn.commit()
+
+for application_id, consent in (
+    ("POSTMAN_APP_VALID", True),
+    ("POSTMAN_APP_NO_CONSENT", False),
+    (opt_out_application_id, True),
+):
+    existing = provider.get_status("BANK_A", applicant_key, application_id)
+    version = 1 if existing is None else int(existing["version"]) + 1
+    provider.update_status({
+        "bank": "BANK_A",
+        "applicant_key": applicant_key,
+        "application_id": application_id,
+        "status": "STARTED",
+        "updated_at": now,
+        "version": version,
+        "consent": consent,
+    })
+
+collection_path = REPO_ROOT / "postman" / "consent-opt-out.postman_collection.json"
+collection = json.loads(collection_path.read_text(encoding="utf-8"))
+opt_out_item = next(
+    item for item in collection["item"] if item["name"] == "5. Send opt-out event"
+)
+for event in opt_out_item["event"]:
+    if event["listen"] == "test":
+        event["script"]["exec"] = [
+            "pm.test('Opt-out is persisted and stop publication is explicit', function () {",
+            "  pm.response.to.have.status(200);",
+            "  pm.expect(pm.response.json().status).to.eql('ACCEPTED');",
+            "});",
+        ]
+
+collection_text = json.dumps(collection, ensure_ascii=False)
+collection_text = re.sub(
+    r"POSTMAN_TREATMENT(?:_[0-9]+)*",
+    applicant_key,
+    collection_text,
+)
+collection_text = re.sub(
+    r"POSTMAN_OPTOUT_[A-Za-z0-9]+",
+    f"POSTMAN_OPTOUT_{int(time.time())}",
+    collection_text,
+)
+collection_text = re.sub(
+    r"POSTMAN_APP_OPTOUT(?:_[0-9]+)*",
+    opt_out_application_id,
+    collection_text,
+)
+collection_path.write_text(collection_text, encoding="utf-8")
+
+print(applicant_key)

@@ -41,12 +41,16 @@ def test_status_callback_is_authenticated_idempotent_and_preserves_success(
     listing = client.get("/api/v1/camunda/status")
 
     assert sent.status_code == 200
-    assert sent.json()["idempotencyKey"] == "700:dispatch-sms-task:2"
+    assert sent.json()["applicationRef"].startswith("REF-")
     assert sent.json()["attemptNumber"] == 2
+    assert "APP-OPAQUE-7" not in sent.text
+    assert "idempotencyKey" not in sent.json()
     assert failed_duplicate.status_code == 200
     assert failed_duplicate.json()["status"] == "SENT"
+    assert failed_duplicate.json()["applicationRef"] == sent.json()["applicationRef"]
     assert listing.json()["count"] == 1
-    assert listing.json()["statuses"][0]["applicationId"] == "APP-OPAQUE-7"
+    assert listing.json()["statuses"][0]["applicationRef"] == sent.json()["applicationRef"]
+    assert "APP-OPAQUE-7" not in listing.text
 
 
 def test_status_callback_rejects_missing_or_invalid_worker_credentials(
@@ -63,6 +67,37 @@ def test_status_callback_rejects_missing_or_invalid_worker_credentials(
     response = client.post("/api/v1/camunda/status", json=report())
 
     assert response.status_code == 401
+
+
+def test_existing_status_rows_receive_opaque_refs_after_schema_upgrade(tmp_path):
+    db_path = tmp_path / "legacy-delivery-status.db"
+    service = CamundaDeliveryStatusService(db_path)
+
+    with service._connect() as connection:
+        connection.execute(
+            """
+            INSERT INTO camunda_delivery_status (
+                idempotency_key, process_instance_key, application_id,
+                attempt_number, status, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                "701:dispatch-sms-task:1",
+                701,
+                "LEGACY-APPLICATION-ID",
+                1,
+                "SUPPRESSED",
+                "2026-12-26T00:00:00+00:00",
+            ),
+        )
+        connection.execute("DROP TABLE camunda_application_refs")
+
+    upgraded = CamundaDeliveryStatusService(db_path).list_statuses()
+
+    assert len(upgraded) == 1
+    assert upgraded[0]["applicationRef"].startswith("REF-")
+    assert "LEGACY-APPLICATION-ID" not in str(upgraded)
 
 
 def test_stop_publisher_only_receives_accepted_stop_events(monkeypatch):
@@ -98,11 +133,18 @@ def test_contact_preference_stop_requires_explicit_opt_out(monkeypatch):
         def publish_stop(self, **kwargs):
             published.append(kwargs)
 
+    class ExperimentService:
+        def add_opt_out(self, applicant_key):
+            assert applicant_key == "APPLICANT-OPAQUE-2"
+            return True
+
     monkeypatch.setattr(api, "camunda_stop_publisher", Publisher())
+    monkeypatch.setattr(api, "get_experiment_service", ExperimentService)
     event = {
         "event_id": "EVT-OPAQUE-2",
         "event_type": "CONTACT_PREFERENCE_UPDATED",
         "application_id": "APP-OPAQUE-7",
+        "applicant_key": "APPLICANT-OPAQUE-2",
     }
 
     api._publish_stop_if_accepted(event, {"status": "ACCEPTED"})
@@ -111,6 +153,37 @@ def test_contact_preference_stop_requires_explicit_opt_out(monkeypatch):
 
     assert len(published) == 1
     assert published[0]["stop_reason"] == "CONTACT_OPT_OUT"
+
+
+def test_opt_out_is_not_published_when_suppression_persistence_fails(monkeypatch):
+    published = []
+
+    class Publisher:
+        def publish_stop(self, **kwargs):
+            published.append(kwargs)
+
+    class ExperimentService:
+        def add_opt_out(self, applicant_key):
+            return False
+
+    monkeypatch.setattr(api, "camunda_stop_publisher", Publisher())
+    monkeypatch.setattr(api, "get_experiment_service", ExperimentService)
+    event = {
+        "event_id": "EVT-OPAQUE-5",
+        "event_type": "CONTACT_PREFERENCE_UPDATED",
+        "application_id": "APP-OPAQUE-7",
+        "applicant_key": "APPLICANT-OPAQUE-5",
+        "opt_out": True,
+    }
+
+    try:
+        api._publish_stop_if_accepted(event, {"status": "ACCEPTED"})
+    except api.HTTPException as exc:
+        assert exc.status_code == 503
+    else:
+        raise AssertionError("Opt-out persistence failure must not be accepted")
+
+    assert published == []
 
 
 def test_stop_publisher_persists_and_publishes_with_event_idempotency(

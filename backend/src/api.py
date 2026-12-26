@@ -345,6 +345,25 @@ def _publish_stop_if_accepted(event, result):
         )
         if opted_out:
             stop_reason = "CONTACT_OPT_OUT"
+            applicant_key = event.get("applicant_key") or event.get("applicantKey")
+            if not isinstance(applicant_key, str) or not applicant_key.strip():
+                raise HTTPException(
+                    status_code=422,
+                    detail="Opt-out event is missing applicant identity",
+                )
+            try:
+                experiment_service = get_experiment_service()
+                suppression_saved = experiment_service.add_opt_out(applicant_key)
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Opt-out suppression could not be persisted",
+                ) from exc
+            if not suppression_saved:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Opt-out suppression could not be persisted",
+                )
 
     if not stop_reason:
         return

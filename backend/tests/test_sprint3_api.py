@@ -116,8 +116,9 @@ def test_camunda_dead_letter_is_saved_idempotently_without_exposing_worker_paylo
     assert queue["count"] == 1
     task = queue["tasks"][0]
     assert task["event_type"] == "CAMUNDA_WORKER_FAILURE"
-    assert "5678" in task["reason"]
-    assert "1234" in task["reason"]
+    assert task["reason"] == "Staff intervention required"
+    assert "5678" not in task["reason"]
+    assert "1234" not in task["reason"]
     assert "event_json" not in task
 
 

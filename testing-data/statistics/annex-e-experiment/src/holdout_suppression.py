@@ -26,6 +26,8 @@ DEFAULT_TREATMENT_BP = 5_000            # 50/50 (bp = 1/10000). 90/10 -> 9000. D
 # Ly do chan (suppression reason). Chi la du lieu ghi them, khong sua/xoa.
 REASONS = (
     "OPT_OUT",            # khach tu choi nhan tin (REC 05, Nghi dinh 91/2020)
+    "CONSENT_MISSING",    # khong co bang chung consent hop le
+    "CONSENT_WITHDRAWN",  # consent da bi rut lai
     "COMPLAINT",          # khieu nai
     "COMPLETED",          # da mo tai khoan / hoan thanh ho so (thay cho "da mua hang")
     "DO_NOT_CONTACT",     # yeu cau cua ngan hang / phap ly
@@ -48,7 +50,7 @@ CREATE TABLE IF NOT EXISTS experiment_assignment (
 CREATE TABLE IF NOT EXISTS suppression_list (
     suppression_id INTEGER PRIMARY KEY AUTOINCREMENT,
     applicant_key  TEXT NOT NULL,
-    reason         TEXT NOT NULL CHECK (reason IN ('OPT_OUT','COMPLAINT','COMPLETED','DO_NOT_CONTACT','REVIEW_PENDING')),
+    reason         TEXT NOT NULL CHECK (reason IN ('OPT_OUT','CONSENT_MISSING','CONSENT_WITHDRAWN','COMPLAINT','COMPLETED','DO_NOT_CONTACT','REVIEW_PENDING')),
     source         TEXT NOT NULL,          -- he thong nguon: sms_stop, bank_core, staff, ...
     effective_at   TEXT NOT NULL,          -- co hieu luc tu thoi diem nay
     created_at     TEXT NOT NULL,

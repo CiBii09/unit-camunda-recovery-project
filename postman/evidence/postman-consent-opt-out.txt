@@ -1,0 +1,62 @@
+newman
+
+UNIT Consent and Opt-Out Postman Tests
+
+→ 1. Health
+  GET http://localhost:8080/health [200 OK, 210B, 29ms]
+  √  Backend is healthy
+
+→ 2. Assign valid treatment applicant
+  POST http://localhost:8080/experiments/assign [200 OK, 326B, 26ms]
+  √  Valid assignment returns opaque reference
+
+→ 3. Dispatch valid applicant
+  POST http://localhost:8080/experiments/dispatch-check [200 OK, 238B, 13ms]
+  1. Valid consent passes only experiment gate
+
+→ 4. Dispatch missing consent
+  POST http://localhost:8080/experiments/dispatch-check [200 OK, 235B, 6ms]
+  √  Missing consent fails closed
+
+→ 5. Send opt-out event
+  POST http://localhost:8080/events [503 Service Unavailable, 222B, 12.2s]
+  √  Opt-out is persisted and stop publication is explicit
+
+→ 6. Dispatch after opt-out
+  POST http://localhost:8080/experiments/dispatch-check [200 OK, 238B, 12ms]
+  √  Opt-out is blocked 100%
+
+→ 7. SMS payload unauthorized
+  POST http://localhost:8080/api/v1/camunda/sms-payload [401 Unauthorized, 188B, 3ms]
+  √  SMS payload requires worker authentication
+
+→ 8. Safety status
+  GET http://localhost:8080/api/v1/safety/status [200 OK, 307B, 2ms]
+  √  Safety status has no raw phone or SMS content
+
+┌─────────────────────────┬───────────────────┬──────────────────┐
+│                         │          executed │           failed │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              iterations │                 1 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│                requests │                 8 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│            test-scripts │                 8 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│      prerequest-scripts │                 1 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              assertions │                 8 │                1 │
+├─────────────────────────┴───────────────────┴──────────────────┤
+│ total run duration: 12.9s                                      │
+├────────────────────────────────────────────────────────────────┤
+│ total data received: 823B (approx)                             │
+├────────────────────────────────────────────────────────────────┤
+│ average response time: 1539ms [min: 2ms, max: 12.2s, s.d.: 4s] │
+└────────────────────────────────────────────────────────────────┘
+
+[31m  # [39m[31m failure        [39m[31m detail                                    [39m
+[90m    [39m[90m                [39m[90m                                           [39m
+ 1.  AssertionError  Valid consent passes only experiment gate 
+                     expected false to deeply equal true       
+                     at assertion:0 in test-script             
+                     inside "3. Dispatch valid applicant"      

@@ -23,7 +23,7 @@ Dùng cho cụm điều khiển khẩn cấp `SafetyControls.tsx` trên `Header.
 }
 {
   "enabled": true,
-  "reason": "Phát hiện tỷ lệ lỗi gateway vượt ngưỡng 15% trong phiên Pilot",
+  "reason": "EMERGENCY_SAFETY_REVIEW",
   "operatorId": "CB"
 }
 {
@@ -34,7 +34,7 @@ Dùng cho cụm điều khiển khẩn cấp `SafetyControls.tsx` trên `Header.
 }
 {
   "paused": true,
-  "reason": "Tạm dừng để kiểm tra đối soát biên nhận",
+  "reason": "CORE_BANKING_RECONCILIATION",
   "operatorId": "CB"
 }
 {
@@ -99,22 +99,26 @@ Dùng cho cụm điều khiển khẩn cấp `SafetyControls.tsx` trên `Header.
   ]
 }
 {
-  "action": "RESEND_SMS | CANCEL_RECOVERY | CALL_CUSTOMER_DONE",
-  "note": "Đã gọi xác nhận với khách hàng, hủy gửi lại SMS",
-  "resolvedBy": "KL"
+  "action": "CANCEL",
+  "note": "OPT_OUT_CONFIRMED_CANCEL"
 }
 {
-  "taskId": "TASK-5501",
-  "status": "RESOLVED",
-  "resolvedAt": "2026-11-19T10:45:00Z"
+  "action": "CANCEL",
+  "resolved": true,
+  "reason": "Task cancelled",
+  "task": {
+    "opaqueRef": "REF-6DAA8C2E970A",
+    "status": "CANCELLED"
+  }
 }
+Help Queue resolution notes use one of `RETRY_APPROVED_AFTER_REVIEW`, `OPT_OUT_CONFIRMED_CANCEL`, `DATA_REQUIRES_CORRECTION`, or `OTHER_OPERATIONAL_REVIEW`. Free-text notes are reduced to `OTHER_OPERATIONAL_REVIEW` before storage; raw retry details are not returned to the UI.
 {
   "logs": [
     {
       "auditLogId": "AUD-20261119-001",
       "actionType": "KILL_SWITCH_ENABLED",
       "actor": "CB",
-      "reason": "Phát hiện tỷ lệ lỗi gateway vượt ngưỡng 15%",
+      "reason": "EMERGENCY_SAFETY_REVIEW",
       "timestamp": "2026-11-19T10:35:00Z"
     }
   ]
@@ -143,9 +147,13 @@ The base URL above includes `/api/v1`. The backend exposes the following paths u
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/safety/status` | Read `killSwitchActive`, `queuePaused`, update actor and timestamp |
-| `POST` | `/safety/kill-switch` | Set `{ "enabled": boolean, "reason": string, "operatorId": string }` |
-| `POST` | `/safety/queue-pause` | Set `{ "paused": boolean, "reason": string, "operatorId": string }` |
+| `POST` | `/safety/kill-switch` | Set `{ "enabled": boolean, "reason": AuditReasonCode, "operatorId": string }` |
+| `POST` | `/safety/queue-pause` | Set `{ "paused": boolean, "reason": AuditReasonCode, "operatorId": string }` |
 | `GET` | `/safety/audit-logs` | Read audit entries for control changes |
+
+`AuditReasonCode` is one of `EMERGENCY_SAFETY_REVIEW`, `CORE_BANKING_RECONCILIATION`, `SYSTEM_RECOVERY_COMPLETE`, or `OTHER_OPERATIONAL_CONTROL`. The UI uses these fixed choices; free-text reasons are not persisted. Existing free-text audit reasons are replaced with `LEGACY_REASON_REDACTED` during service initialization.
+
+`GET /api/v1/camunda/status` returns operational delivery fields and a random `applicationRef`; it does not return the raw application ID, idempotency key, or gateway message ID.
 
 Both `POST` responses include `status`, the effective safety state, `auditLogId`, and `timestamp`. Enabling Kill-Switch forces Queue Pause on. Disabling Kill-Switch does not resume the queue, and a queue-resume request while Kill-Switch is active remains paused.
 

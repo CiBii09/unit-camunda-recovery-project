@@ -1,0 +1,99 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm warn deprecated har-validator@5.1.5: this library is no longer supported
+npm warn deprecated uuid@3.4.0: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+npm warn deprecated uuid@8.3.2: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+npm warn deprecated @faker-js/faker@5.5.3: Please update to a newer version.
+(node:31) [DEP0176] DeprecationWarning: fs.F_OK is deprecated, use fs.constants.F_OK instead
+(Use `node --trace-deprecation ...` to show where the warning was created)
+newman
+
+Onboarding Abandonment Recovery Mock Server
+
+❏ Cart
+↳ Add Item to Cart
+  POST http://127.0.0.1:24500/cart/items [201 Created, 346B, 41ms]
+  ✓  Status code is 201 Created
+  ✓  Cart contains added item
+
+↳ Get Cart
+  GET http://127.0.0.1:24500/cart [200 OK, 341B, 7ms]
+  ✓  Status code is 200 OK
+  ✓  Cart response is array
+
+↳ Checkout
+  POST http://127.0.0.1:24500/checkout [201 Created, 399B, 8ms]
+  ✓  Status code is 201 Created
+  ✓  Checkout returns confirmed orderId
+
+❏ SMS Sub-tasks
+↳ Sub-task 5.1: Send SMS Gateway
+  POST http://127.0.0.1:24500/api/v1/sms/send [200 OK, 612B, 9ms]
+  ✓  Status code is 200 OK
+  ✓  SMS Gateway response matches contract schema
+
+↳ Sub-task 5.2: DLR & Opt-out Webhook
+  POST http://127.0.0.1:24500/api/v1/sms/webhook/dlr [200 OK, 518B, 5ms]
+  ✓  Status code is 200 OK
+  ✓  DLR webhook acknowledged with deliveredAt & errorDetail
+
+↳ Sub-task 5.3: Adapter Send (No Blind Retry)
+  POST http://127.0.0.1:24500/api/v1/sms/adapter/send [200 OK, 717B, 3ms]
+  ✓  Status code is 200 OK
+  ✓  Adapter persisted record & returned gatewayMessageId + sentAt
+
+↳ Trùng lặp
+  POST http://127.0.0.1:24500/api/v1/sms/adapter/send [200 OK, 642B, 6ms]
+  ✓  Status code is 200 OK (Idempotent)
+  ✓  Duplicate request suppressed with DUPLICATE_REQUEST_ID
+
+↳ Timeout & đối soát
+  POST http://127.0.0.1:24500/api/v1/sms/adapter/send [504 Gateway Timeout, 610B, 8ms]
+  ✓  Status code is 504 Gateway Timeout
+  ✓  Triggers reconciliation job without blind retry
+
+↳ Chống "retry mù" (REC 08)
+  POST http://127.0.0.1:24500/api/v1/sms/adapter/send [422 Unprocessable Entity, 626B, 7ms]
+  ✓  Status code is 422 Unprocessable Entity
+  ✓  REC 08 violation prevented when retryCount > 3
+
+❏ Safety & Emergency Controls
+↳ Get Safety Status
+  GET http://127.0.0.1:24500/api/v1/safety/status [200 OK, 445B, 4ms]
+  ✓  Status code is 200 OK
+  ✓  Safety status schema valid
+
+↳ Activate Kill-Switch & Verify 503 Block
+  POST http://127.0.0.1:24500/api/v1/safety/kill-switch [200 OK, 428B, 5ms]
+  ✓  Status code is 200 OK
+  ✓  Kill-Switch enabled & queuePaused synced true
+
+↳ Adapter Blocked (503) When Kill-Switch Active
+  POST http://127.0.0.1:24500/api/v1/sms/adapter/send [503 Service Unavailable, 474B, 3ms]
+  ✓  Status code is 503 Service Unavailable
+  ✓  Returns KILL_SWITCH_ACTIVE errorCode
+
+↳ Reset Safety State Back to Normal
+  POST http://127.0.0.1:24500/api/v1/safety/kill-switch [200 OK, 429B, 2ms]
+  ✓  Status code is 200 OK
+  ✓  Kill-Switch disabled cleanly
+
+┌─────────────────────────┬─────────────────┬─────────────────┐
+│                         │        executed │          failed │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│              iterations │               1 │               0 │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│                requests │              13 │               0 │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│            test-scripts │              13 │               0 │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│      prerequest-scripts │               1 │               0 │
+├─────────────────────────┼─────────────────┼─────────────────┤
+│              assertions │              26 │               0 │
+├─────────────────────────┴─────────────────┴─────────────────┤
+│ total run duration: 586ms                                   │
+├─────────────────────────────────────────────────────────────┤
+│ total data received: 2.77kB (approx)                        │
+├─────────────────────────────────────────────────────────────┤
+│ average response time: 8ms [min: 2ms, max: 41ms, s.d.: 9ms] │
+└─────────────────────────────────────────────────────────────┘
+EXIT_CODE=0

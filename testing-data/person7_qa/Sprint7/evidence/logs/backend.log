@@ -1,0 +1,255 @@
+python3 -m pytest backend/tests -q -p no:cacheprovider --junitxml=<QA_WORKSPACE>/sprint7/evidence/logs/backend.xml
+........................................................................ [ 29%]
+................................................................F....... [ 59%]
+.................................................EFEEEEEFFF............. [ 88%]
+...........................                                              [100%]
+==================================== ERRORS ====================================
+_____________ ERROR at setup of test_qa_csv_contains_1000_records ______________
+
+    @pytest.fixture(scope="module")
+    def qa_rows():
+>       return load_qa_rows()
+               ^^^^^^^^^^^^^^
+
+backend/tests/test_qa_dataset.py:63: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def load_qa_rows():
+        if not CSV_PATH.exists():
+>           raise FileNotFoundError(f"Không tìm thấy file QA: {CSV_PATH}")
+E           FileNotFoundError: Không tìm thấy file QA: <QA_WORKSPACE>/snapshot/testing-data/person7_qa/UNIT_QA_Fixed_Package/02_Test_Data_1000.csv
+
+backend/tests/test_qa_dataset.py:48: FileNotFoundError
+____________ ERROR at setup of test_all_12_event_types_are_present _____________
+
+    @pytest.fixture(scope="module")
+    def qa_rows():
+>       return load_qa_rows()
+               ^^^^^^^^^^^^^^
+
+backend/tests/test_qa_dataset.py:63: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def load_qa_rows():
+        if not CSV_PATH.exists():
+>           raise FileNotFoundError(f"Không tìm thấy file QA: {CSV_PATH}")
+E           FileNotFoundError: Không tìm thấy file QA: <QA_WORKSPACE>/snapshot/testing-data/person7_qa/UNIT_QA_Fixed_Package/02_Test_Data_1000.csv
+
+backend/tests/test_qa_dataset.py:48: FileNotFoundError
+__________ ERROR at setup of test_required_event_fields_are_not_empty __________
+
+    @pytest.fixture(scope="module")
+    def qa_rows():
+>       return load_qa_rows()
+               ^^^^^^^^^^^^^^
+
+backend/tests/test_qa_dataset.py:63: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def load_qa_rows():
+        if not CSV_PATH.exists():
+>           raise FileNotFoundError(f"Không tìm thấy file QA: {CSV_PATH}")
+E           FileNotFoundError: Không tìm thấy file QA: <QA_WORKSPACE>/snapshot/testing-data/person7_qa/UNIT_QA_Fixed_Package/02_Test_Data_1000.csv
+
+backend/tests/test_qa_dataset.py:48: FileNotFoundError
+_______________ ERROR at setup of test_event_sequence_is_numeric _______________
+
+    @pytest.fixture(scope="module")
+    def qa_rows():
+>       return load_qa_rows()
+               ^^^^^^^^^^^^^^
+
+backend/tests/test_qa_dataset.py:63: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def load_qa_rows():
+        if not CSV_PATH.exists():
+>           raise FileNotFoundError(f"Không tìm thấy file QA: {CSV_PATH}")
+E           FileNotFoundError: Không tìm thấy file QA: <QA_WORKSPACE>/snapshot/testing-data/person7_qa/UNIT_QA_Fixed_Package/02_Test_Data_1000.csv
+
+backend/tests/test_qa_dataset.py:48: FileNotFoundError
+___________ ERROR at setup of test_excel_timestamps_can_be_converted ___________
+
+    @pytest.fixture(scope="module")
+    def qa_rows():
+>       return load_qa_rows()
+               ^^^^^^^^^^^^^^
+
+backend/tests/test_qa_dataset.py:63: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def load_qa_rows():
+        if not CSV_PATH.exists():
+>           raise FileNotFoundError(f"Không tìm thấy file QA: {CSV_PATH}")
+E           FileNotFoundError: Không tìm thấy file QA: <QA_WORKSPACE>/snapshot/testing-data/person7_qa/UNIT_QA_Fixed_Package/02_Test_Data_1000.csv
+
+backend/tests/test_qa_dataset.py:48: FileNotFoundError
+________ ERROR at setup of test_ingestion_time_is_not_before_event_time ________
+
+    @pytest.fixture(scope="module")
+    def qa_rows():
+>       return load_qa_rows()
+               ^^^^^^^^^^^^^^
+
+backend/tests/test_qa_dataset.py:63: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def load_qa_rows():
+        if not CSV_PATH.exists():
+>           raise FileNotFoundError(f"Không tìm thấy file QA: {CSV_PATH}")
+E           FileNotFoundError: Không tìm thấy file QA: <QA_WORKSPACE>/snapshot/testing-data/person7_qa/UNIT_QA_Fixed_Package/02_Test_Data_1000.csv
+
+backend/tests/test_qa_dataset.py:48: FileNotFoundError
+=================================== FAILURES ===================================
+___________________________ test_invalid_event_time ____________________________
+
+    def test_invalid_event_time():
+        event = sample_event()
+        event["event_time"] = "not-a-date"
+    
+        result = validate_event(event)
+    
+>       assert result["valid"] is False
+E       assert True is False
+
+backend/tests/test_event_validator.py:44: AssertionError
+_______________________ test_qa_csv_has_required_columns _______________________
+
+    def test_qa_csv_has_required_columns():
+>       with CSV_PATH.open("r", encoding="utf-8-sig", newline="") as file:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+backend/tests/test_qa_dataset.py:71: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('<QA_WORKSPACE>/snapshot/testing-data/person7_qa/UNIT_QA_Fixed_Package/02_Test_Data_1000.csv')
+mode = 'r', buffering = -1, encoding = 'utf-8-sig', errors = None, newline = ''
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<QA_WORKSPACE>/snapshot/testing-data/person7_qa/UNIT_QA_Fixed_Package/02_Test_Data_1000.csv'
+
+<PYTHON_RUNTIME>/lib/python3.12/pathlib.py:1013: FileNotFoundError
+____________________ test_all_qa_events_are_registered_once ____________________
+
+    def test_all_qa_events_are_registered_once():
+>       rows = load_qa_rows()
+               ^^^^^^^^^^^^^^
+
+backend/tests/test_qa_logic.py:25: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+backend/tests/test_qa_logic.py:20: in load_qa_rows
+    with CSV_PATH.open("r", encoding="utf-8-sig", newline="") as file:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('<QA_WORKSPACE>/snapshot/testing-data/person7_qa/UNIT_QA_Fixed_Package/02_Test_Data_1000.csv')
+mode = 'r', buffering = -1, encoding = 'utf-8-sig', errors = None, newline = ''
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<QA_WORKSPACE>/snapshot/testing-data/person7_qa/UNIT_QA_Fixed_Package/02_Test_Data_1000.csv'
+
+<PYTHON_RUNTIME>/lib/python3.12/pathlib.py:1013: FileNotFoundError
+______________ test_replayed_qa_events_are_detected_as_duplicates ______________
+
+    def test_replayed_qa_events_are_detected_as_duplicates():
+>       rows = load_qa_rows()
+               ^^^^^^^^^^^^^^
+
+backend/tests/test_qa_logic.py:36: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+backend/tests/test_qa_logic.py:20: in load_qa_rows
+    with CSV_PATH.open("r", encoding="utf-8-sig", newline="") as file:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('<QA_WORKSPACE>/snapshot/testing-data/person7_qa/UNIT_QA_Fixed_Package/02_Test_Data_1000.csv')
+mode = 'r', buffering = -1, encoding = 'utf-8-sig', errors = None, newline = ''
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<QA_WORKSPACE>/snapshot/testing-data/person7_qa/UNIT_QA_Fixed_Package/02_Test_Data_1000.csv'
+
+<PYTHON_RUNTIME>/lib/python3.12/pathlib.py:1013: FileNotFoundError
+__________________ test_qa_status_age_matches_60_second_rule ___________________
+
+    def test_qa_status_age_matches_60_second_rule():
+>       rows = load_qa_rows()
+               ^^^^^^^^^^^^^^
+
+backend/tests/test_qa_logic.py:51: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+backend/tests/test_qa_logic.py:20: in load_qa_rows
+    with CSV_PATH.open("r", encoding="utf-8-sig", newline="") as file:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('<QA_WORKSPACE>/snapshot/testing-data/person7_qa/UNIT_QA_Fixed_Package/02_Test_Data_1000.csv')
+mode = 'r', buffering = -1, encoding = 'utf-8-sig', errors = None, newline = ''
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '<QA_WORKSPACE>/snapshot/testing-data/person7_qa/UNIT_QA_Fixed_Package/02_Test_Data_1000.csv'
+
+<PYTHON_RUNTIME>/lib/python3.12/pathlib.py:1013: FileNotFoundError
+=============================== warnings summary ===============================
+../../../..<PYTHON_RUNTIME>/lib/python3.12/site-packages/anyio/pytest_plugin.py:14
+  <PYTHON_RUNTIME>/lib/python3.12/site-packages/anyio/pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+../../../..<PYTHON_RUNTIME>/lib/python3.12/site-packages/fastapi/testclient.py:1
+  <PYTHON_RUNTIME>/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED backend/tests/test_event_validator.py::test_invalid_event_time - asser...
+FAILED backend/tests/test_qa_dataset.py::test_qa_csv_has_required_columns - F...
+FAILED backend/tests/test_qa_logic.py::test_all_qa_events_are_registered_once
+FAILED backend/tests/test_qa_logic.py::test_replayed_qa_events_are_detected_as_duplicates
+FAILED backend/tests/test_qa_logic.py::test_qa_status_age_matches_60_second_rule
+ERROR backend/tests/test_qa_dataset.py::test_qa_csv_contains_1000_records - F...
+ERROR backend/tests/test_qa_dataset.py::test_all_12_event_types_are_present
+ERROR backend/tests/test_qa_dataset.py::test_required_event_fields_are_not_empty
+ERROR backend/tests/test_qa_dataset.py::test_event_sequence_is_numeric - File...
+ERROR backend/tests/test_qa_dataset.py::test_excel_timestamps_can_be_converted
+ERROR backend/tests/test_qa_dataset.py::test_ingestion_time_is_not_before_event_time
+5 failed, 232 passed, 2 warnings, 6 errors in 6.68s
+
+EXIT_CODE=1

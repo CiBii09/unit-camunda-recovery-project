@@ -1,0 +1,30 @@
+GET /api/v1/safety/status -> 200: {"killSwitchActive": false, "queuePaused": false, "dataFreshnessSeconds": 12, "isDataStale": false, "lastUpdatedBy": "CB", "lastUpdatedAt": "2026-12-26T14:12:53.841Z"}
+test_retest_01_queue_must_remain_paused (__main__.SafetyRetest.test_retest_01_queue_must_remain_paused) ... POST /api/v1/test/reset -> 200: {"status": "RESET_OK", "timestamp": "2026-12-26T14:12:53.920Z"}
+POST /api/v1/safety/kill-switch -> 200: {"status": "SUCCESS", "killSwitchActive": true, "queuePaused": true, "auditLogId": "AUD-1798294373929-256", "timestamp": "2026-12-26T14:12:53.928Z"}
+POST /api/v1/safety/queue-pause -> 200: {"status": "SUCCESS", "queuePaused": false, "auditLogId": "AUD-1798294373936-434", "timestamp": "2026-12-26T14:12:53.936Z"}
+GET /api/v1/safety/status -> 200: {"killSwitchActive": true, "queuePaused": false, "dataFreshnessSeconds": 12, "isDataStale": false, "lastUpdatedBy": "QA", "lastUpdatedAt": "2026-12-26T14:12:53.936Z"}
+FAIL
+test_retest_02_adapter_still_blocks (__main__.SafetyRetest.test_retest_02_adapter_still_blocks) ... POST /api/v1/test/reset -> 200: {"status": "RESET_OK", "timestamp": "2026-12-26T14:12:53.954Z"}
+POST /api/v1/safety/kill-switch -> 200: {"status": "SUCCESS", "killSwitchActive": true, "queuePaused": true, "auditLogId": "AUD-1798294373960-191", "timestamp": "2026-12-26T14:12:53.960Z"}
+POST /api/v1/safety/queue-pause -> 200: {"status": "SUCCESS", "queuePaused": false, "auditLogId": "AUD-1798294373967-791", "timestamp": "2026-12-26T14:12:53.966Z"}
+POST /api/v1/sms/adapter/send -> 503: {"errorCode": "KILL_SWITCH_ACTIVE", "message": "Hệ thống đang bật Global Kill-Switch, từ chối xử lý gửi tin mới.", "timestamp": "2026-12-26T14:12:53.976Z"}
+ok
+test_retest_03_direct_still_blocks (__main__.SafetyRetest.test_retest_03_direct_still_blocks) ... POST /api/v1/test/reset -> 200: {"status": "RESET_OK", "timestamp": "2026-12-26T14:12:53.992Z"}
+POST /api/v1/safety/kill-switch -> 200: {"status": "SUCCESS", "killSwitchActive": true, "queuePaused": true, "auditLogId": "AUD-1798294373995-296", "timestamp": "2026-12-26T14:12:53.995Z"}
+POST /api/v1/safety/queue-pause -> 200: {"status": "SUCCESS", "queuePaused": false, "auditLogId": "AUD-1798294373999-592", "timestamp": "2026-12-26T14:12:53.999Z"}
+POST /api/v1/sms/send -> 503: {"errorCode": "KILL_SWITCH_ACTIVE", "message": "Hệ thống đang bật Global Kill-Switch, từ chối xử lý gửi tin mới.", "timestamp": "2026-12-26T14:12:54.001Z"}
+ok
+
+======================================================================
+FAIL: test_retest_01_queue_must_remain_paused (__main__.SafetyRetest.test_retest_01_queue_must_remain_paused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<QA_WORKSPACE>/sprint7/scripts/test_safety_retest.py", line 48, in test_retest_01_queue_must_remain_paused
+    self.assertTrue(data["queuePaused"], "Queue must stay paused while kill switch is active")
+AssertionError: False is not true : Queue must stay paused while kill switch is active
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.399s
+
+FAILED (failures=1)
+EXIT_CODE=1

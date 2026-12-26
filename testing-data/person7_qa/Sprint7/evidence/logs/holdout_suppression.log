@@ -1,0 +1,33 @@
+python3 testing-data/statistics/annex-e-experiment/src/holdout_suppression.py
+TEST 1 - Ty le chia 50/50 tren 100.000 nguoi
+  PASS (Treatment 50149, ky vong 50000, p = 0.346)
+TEST 2 - Ty le chia 90/10 tren 100.000 nguoi
+  PASS (Treatment 90051, ky vong 90000, p = 0.591)
+TEST 3 - Doi ty le giua chung: nguoi da chia giu nguyen nhom
+  PASS 
+TEST 4 - Khong du dieu kien -> khong chia nhom
+  PASS 
+TEST 5 - Da hoan thanh ho so truoc khi chia -> khong chia nhom
+  PASS 
+TEST 6 - Cong dispatch: Treatment cho qua, Control va chua chia bi chan
+  PASS 
+TEST 7 - Opt-out sau khi chia: chan gui, giu nguyen nhom (ITT)
+  PASS 
+TEST 8 - Kiem tra tai thoi diem gui (khong dung ket qua cu)
+  PASS 
+TEST 9 - effective_at trong tuong lai: chua chan, den han thi chan
+  PASS 
+TEST 10 - Them lap khong trung dong; ly do la bi tu choi
+  PASS 
+TEST 11 - Nhieu ly do chan: tra ve du ca hai
+  PASS 
+TEST 12 - Loi co so du lieu -> chan (fail closed)
+  PASS 
+TEST 13 - 50 luong dong thoi: 1 dong, 1 nhom
+  PASS 
+TEST 14 - Moi quyet dinh cong duoc ghi log
+  PASS 
+
+=> TAT CA TEST DAT
+
+EXIT_CODE=0

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="Onboarding Abandonment Recovery Mock Server" tests="13" time="0.108">
+  <testsuite name="Cart / Add Item to Cart" id="29120846-bbd9-4200-a804-2b66e31d4aad" timestamp="2026-12-26T14:12:08.034Z" tests="2" failures="0" errors="0" time="0.041">
+    <testcase name="Status code is 201 Created" time="0.041" classname="CartAddItemToCart"/>
+    <testcase name="Cart contains added item" time="0.041" classname="CartAddItemToCart"/>
+  </testsuite>
+  <testsuite name="Cart / Get Cart" id="d768dcc3-2c25-4a1e-914e-1154635ee2f7" timestamp="2026-12-26T14:12:08.034Z" tests="2" failures="0" errors="0" time="0.007">
+    <testcase name="Status code is 200 OK" time="0.007" classname="CartGetCart"/>
+    <testcase name="Cart response is array" time="0.007" classname="CartGetCart"/>
+  </testsuite>
+  <testsuite name="Cart / Checkout" id="da551121-a0c1-49b3-8c63-0a61b41d36dd" timestamp="2026-12-26T14:12:08.034Z" tests="2" failures="0" errors="0" time="0.008">
+    <testcase name="Status code is 201 Created" time="0.008" classname="CartCheckout"/>
+    <testcase name="Checkout returns confirmed orderId" time="0.008" classname="CartCheckout"/>
+  </testsuite>
+  <testsuite name="SMS Sub-tasks / Sub-task 5.1: Send SMS Gateway" id="e1a9f049-f049-474b-8d2d-aab4c1d065c1" timestamp="2026-12-26T14:12:08.034Z" tests="2" failures="0" errors="0" time="0.009">
+    <testcase name="Status code is 200 OK" time="0.009" classname="SmsSubTasksSubTask51SendSmsGateway"/>
+    <testcase name="SMS Gateway response matches contract schema" time="0.009" classname="SmsSubTasksSubTask51SendSmsGateway"/>
+  </testsuite>
+  <testsuite name="SMS Sub-tasks / Sub-task 5.2: DLR &amp; Opt-out Webhook" id="fe264cce-7e4b-4bab-bcc8-ef7089461c5d" timestamp="2026-12-26T14:12:08.034Z" tests="2" failures="0" errors="0" time="0.005">
+    <testcase name="Status code is 200 OK" time="0.005" classname="SmsSubTasksSubTask52DlrAmpOptOutWebhook"/>
+    <testcase name="DLR webhook acknowledged with deliveredAt &amp; errorDetail" time="0.005" classname="SmsSubTasksSubTask52DlrAmpOptOutWebhook"/>
+  </testsuite>
+  <testsuite name="SMS Sub-tasks / Sub-task 5.3: Adapter Send (No Blind Retry)" id="7acce070-470c-4a44-9b51-12524724dced" timestamp="2026-12-26T14:12:08.034Z" tests="2" failures="0" errors="0" time="0.003">
+    <testcase name="Status code is 200 OK" time="0.003" classname="SmsSubTasksSubTask53AdapterSendNoBlindRetry"/>
+    <testcase name="Adapter persisted record &amp; returned gatewayMessageId + sentAt" time="0.003" classname="SmsSubTasksSubTask53AdapterSendNoBlindRetry"/>
+  </testsuite>
+  <testsuite name="SMS Sub-tasks / Trùng lặp" id="7f267c26-f716-4eab-a08c-18949c127e56" timestamp="2026-12-26T14:12:08.034Z" tests="2" failures="0" errors="0" time="0.006">
+    <testcase name="Status code is 200 OK (Idempotent)" time="0.006" classname="SmsSubTasksTrungLp"/>
+    <testcase name="Duplicate request suppressed with DUPLICATE_REQUEST_ID" time="0.006" classname="SmsSubTasksTrungLp"/>
+  </testsuite>
+  <testsuite name="SMS Sub-tasks / Timeout &amp; đối soát" id="f9d4c019-fe03-4b57-b75a-6de381df0ad2" timestamp="2026-12-26T14:12:08.034Z" tests="2" failures="0" errors="0" time="0.008">
+    <testcase name="Status code is 504 Gateway Timeout" time="0.008" classname="SmsSubTasksTimeoutAmpDiSoat"/>
+    <testcase name="Triggers reconciliation job without blind retry" time="0.008" classname="SmsSubTasksTimeoutAmpDiSoat"/>
+  </testsuite>
+  <testsuite name="SMS Sub-tasks / Chống &quot;retry mù&quot; (REC 08)" id="3169fb47-4dd4-4691-8d5f-aceda89dd9bf" timestamp="2026-12-26T14:12:08.034Z" tests="2" failures="0" errors="0" time="0.007">
+    <testcase name="Status code is 422 Unprocessable Entity" time="0.007" classname="SmsSubTasksChngQuotRetryMuQuotRec08"/>
+    <testcase name="REC 08 violation prevented when retryCount > 3" time="0.007" classname="SmsSubTasksChngQuotRetryMuQuotRec08"/>
+  </testsuite>
+  <testsuite name="Safety &amp; Emergency Controls / Get Safety Status" id="41cc5b51-d04d-4ea9-afed-eabf9e7efeb9" timestamp="2026-12-26T14:12:08.034Z" tests="2" failures="0" errors="0" time="0.004">
+    <testcase name="Status code is 200 OK" time="0.004" classname="SafetyAmpEmergencyControlsGetSafetyStatus"/>
+    <testcase name="Safety status schema valid" time="0.004" classname="SafetyAmpEmergencyControlsGetSafetyStatus"/>
+  </testsuite>
+  <testsuite name="Safety &amp; Emergency Controls / Activate Kill-Switch &amp; Verify 503 Block" id="6ccca747-1aa7-4321-a2a7-3a87f425eda6" timestamp="2026-12-26T14:12:08.034Z" tests="2" failures="0" errors="0" time="0.005">
+    <testcase name="Status code is 200 OK" time="0.005" classname="SafetyAmpEmergencyControlsActivateKillSwitchAmpVerify503Block"/>
+    <testcase name="Kill-Switch enabled &amp; queuePaused synced true" time="0.005" classname="SafetyAmpEmergencyControlsActivateKillSwitchAmpVerify503Block"/>
+  </testsuite>
+  <testsuite name="Safety &amp; Emergency Controls / Adapter Blocked (503) When Kill-Switch Active" id="45db981a-a9fc-4a40-aeba-eb9cd898761a" timestamp="2026-12-26T14:12:08.034Z" tests="2" failures="0" errors="0" time="0.003">
+    <testcase name="Status code is 503 Service Unavailable" time="0.003" classname="SafetyAmpEmergencyControlsAdapterBlocked503WhenKillSwitchActive"/>
+    <testcase name="Returns KILL_SWITCH_ACTIVE errorCode" time="0.003" classname="SafetyAmpEmergencyControlsAdapterBlocked503WhenKillSwitchActive"/>
+  </testsuite>
+  <testsuite name="Safety &amp; Emergency Controls / Reset Safety State Back to Normal" id="f5f8ef79-8387-45ad-b5ec-8fade88726bc" timestamp="2026-12-26T14:12:08.034Z" tests="2" failures="0" errors="0" time="0.002">
+    <testcase name="Status code is 200 OK" time="0.002" classname="SafetyAmpEmergencyControlsResetSafetyStateBackToNormal"/>
+    <testcase name="Kill-Switch disabled cleanly" time="0.002" classname="SafetyAmpEmergencyControlsResetSafetyStateBackToNormal"/>
+  </testsuite>
+</testsuites>

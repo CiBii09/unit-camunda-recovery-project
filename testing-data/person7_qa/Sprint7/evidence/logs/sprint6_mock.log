@@ -1,0 +1,27 @@
+python3 -m pytest testing-data/person7_qa/Sprint6/test_e2e.py -q -p no:cacheprovider --junitxml=<QA_WORKSPACE>/sprint7/evidence/logs/sprint6_mock.xml
+......F                                                                  [100%]
+=================================== FAILURES ===================================
+________________ MockIntegration.test_MOCK07_resume_while_kill _________________
+
+self = <test_e2e.MockIntegration testMethod=test_MOCK07_resume_while_kill>
+
+    def test_MOCK07_resume_while_kill(self):
+>    self.call('/api/v1/safety/kill-switch',{'enabled':True,'reason':'QA','operatorId':'QA'}); self.call('/api/v1/safety/queue-pause',{'paused':False,'reason':'QA','operatorId':'QA'}); _,b=self.call('/api/v1/safety/status'); self.assertTrue(b['queuePaused'],str(b))
+                                                                                                                                                                                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E    AssertionError: False is not true : {'killSwitchActive': True, 'queuePaused': False, 'dataFreshnessSeconds': 12, 'isDataStale': False, 'lastUpdatedBy': 'QA', 'lastUpdatedAt': '2026-12-26T14:10:38.373Z'}
+
+testing-data/person7_qa/Sprint6/test_e2e.py:40: AssertionError
+=============================== warnings summary ===============================
+../../../..<PYTHON_RUNTIME>/lib/python3.12/site-packages/anyio/pytest_plugin.py:14
+  <PYTHON_RUNTIME>/lib/python3.12/site-packages/anyio/pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED testing-data/person7_qa/Sprint6/test_e2e.py::MockIntegration::test_MOCK07_resume_while_kill
+1 failed, 6 passed, 1 warning in 0.63s
+
+EXIT_CODE=1

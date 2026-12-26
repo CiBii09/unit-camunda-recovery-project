@@ -1,0 +1,22 @@
+﻿Suite,Origin sprint,Test type,Pass,Fail,Error,Status,Evidence,Qualification
+Sprint1-30,1,Reference scenario,30,0,0,PASS,evidence/logs/sprint1_30.log,30 mô phỏng chính sách
+Sprint1-master,1,Synthetic fixture,307,0,0,PASS,evidence/logs/sprint1_master.log,"Kiểm tra fixture, không phải E2E"
+Sprint2-Newman,2,Local HTTP assertions,26,0,0,PASS,evidence/logs/newman.log,"13 request, 3 cart demo"
+Sprint3-regression,3,Reference scenario/replay,1418,0,0,PASS,evidence/logs/sprint3.log,Không phải deployed E2E
+Sprint4-fixture,4,Synthetic fixture,1004,0,0,PASS,evidence/logs/sprint4.log,Giống script và dữ liệu Sprint6
+Sprint5-reference,5,Reference model,470,0,0,PASS,evidence/logs/sprint5.log,Giống script Sprint6 reference
+Sprint6-reference,6,Reference model,470,0,0,PASS,evidence/logs/sprint6_reference.log,Trùng Sprint5
+Sprint6-fixture,6,Synthetic fixture,1004,0,0,PASS,evidence/logs/sprint6_fixture.log,Trùng Sprint4
+Sprint6-mock,6,Local HTTP gateway,6,1,0,FAIL,evidence/logs/sprint6_mock.log,MOCK07 tái hiện
+Backend initial,1–6,Unit/API integration,232,5,6,FAIL,evidence/logs/backend.log,Lần đầu thiếu checker và path fixture cũ
+Backend clean,1–6,Unit/API integration,233,4,6,FAIL,evidence/logs/backend_clean.log,"243 tests, 10 lỗi fixture path; sau bổ sung format"
+Backend diagnostic,1–6,DIAGNOSTIC ONLY,243,0,0,PASS (DIAGNOSTIC),evidence/logs/backend_diagnostic.log,"Symlink local, không phải clean checkout"
+Sprint7-safety-retest,7,Local HTTP gateway,2,1,0,FAIL,evidence/logs/safety_retest.log,Cùng QA-S6-001; 2 endpoint send đều blocked
+AnnexE-power,6,Script exit code,,,,PASS (EXIT 0),evidence/logs/8_2_power_calculation.log,Không tính test độc lập
+AnnexE-assignment,6,Script exit code,,,,PASS (EXIT 0),evidence/logs/8_3_stable_assignment.log,Không tính test độc lập
+AnnexE-holdout,6,Script exit code,,,,PASS (EXIT 0),evidence/logs/holdout_suppression.log,Không tính test độc lập
+Frontend-build,7,Build,,,,PASS (EXIT 0),evidence/logs/frontend.log,TypeScript + Vite
+Frontend UI smoke,7,Local browser integration,3,0,0,PASS,evidence/logs/ui_smoke.log,"Fresh empty DB, frontend+backend"
+Java-worker,7,Gradle tests,,,,BLOCKED,evidence/logs/worker_gradle.log,Distribution download unavailable; tests not run
+Full Camunda E2E,7,Deployed end-to-end,,,,BLOCKED,evidence/logs/worker_gradle.log,No Docker/Camunda runtime
+Jira bug closure,7,Tracker verification,,,,UNKNOWN,evidence/JIRA_Verification.md,Correct site not granted

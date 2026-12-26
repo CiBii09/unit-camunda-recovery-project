@@ -1,0 +1,38 @@
+﻿SPRINT 6 - OPENAPI ROUTES VIA PORT 8080
+
+URL:
+http://localhost:8080/openapi.json
+
+Observed API version:
+1.2.0
+
+Observed endpoints:
+
+POST /api/v1/worker/quota/reserve
+POST /api/v1/worker/quota/{reservation_key}/in-flight
+POST /api/v1/worker/quota/{reservation_key}/consumed
+POST /api/v1/worker/quota/{reservation_key}/reconciliation
+POST /api/v1/worker/quota/{reservation_key}/confirm-not-sent
+POST /api/v1/worker/quota/{reservation_key}/release
+GET  /api/v1/safety/status
+POST /api/v1/camunda/sms-payload
+POST /api/v1/safety/kill-switch
+POST /api/v1/safety/queue-pause
+GET  /api/v1/safety/audit-logs
+GET  /health
+POST /events
+GET  /api/metrics
+GET  /api/help-queue
+POST /api/seed-demo
+POST /api/camunda/dead-letter
+POST /api/tasks/{task_id}/resolve
+POST /experiments/assign
+POST /experiments/dispatch-check
+
+Health checks:
+- Port 8080: healthy
+- Port 8000: healthy
+
+Note:
+POST /events is exposed at the root path, not under /api/v1.
+The currently inspected API_CONTRACT.md is version v1.0 / Sprint 3. Confirm alignment with the official Sprint 6 contract before claiming full contract compliance.

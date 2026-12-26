@@ -79,6 +79,7 @@ def test_missing_sequence_arrival_allows_automatic_ordered_replay(inbox):
     assert claimed_third["state"] == "PROCESSING"
 
     inbox.mark_processed("EVT-003")
+    assert inbox.get_event("EVT-003")["processing_started_at"] is None
     assert inbox.count_by_state("PROCESSED") == 3
 
 
@@ -119,6 +120,7 @@ def test_safe_hold_requires_explicit_retry(inbox):
     assert claimed["state"] == "PROCESSING"
 
     inbox.mark_safe_hold("EVT-001", "Status is stale")
+    assert inbox.get_event("EVT-001")["processing_started_at"] is None
 
     assert inbox.claim_next_ready(
         "BANK001", "APP-USER-001", "APPLICATION-001"

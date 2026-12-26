@@ -298,6 +298,7 @@ class EventInboxService:
             event_id,
             expected_state="PROCESSING",
             new_state="PROCESSED",
+            clear_processing=True,
         )
 
     def mark_safe_hold(self, event_id, reason=None):
@@ -306,6 +307,7 @@ class EventInboxService:
             expected_state="PROCESSING",
             new_state="SAFE_HOLD",
             reason=reason,
+            clear_processing=True,
         )
 
     def retry_safe_hold(self, event_id):

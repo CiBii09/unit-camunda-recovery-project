@@ -1,0 +1,38 @@
+python3 testing-data/statistics/annex-e-experiment/src/8_2_power_calculation.py
+=== KET QUA CHINH ===
+Baseline Control p1 = 20%, Treatment p2 = 25% (uplift 5 diem %)
+alpha = 0.05 (hai phia), power = 80%, ty le 1:1
+n moi nhom (chua hieu chinh) = 1093.7 -> lam tron len 1094
+
+=== HIEU CHINH HAO HUT / HIEU UNG CUM ===
+Hao hut 5%: n = 1152
+Hao hut 10%: n = 1216
+Design effect 1.05: n = 1149
+Design effect 1.1: n = 1204
+
+=== KIEM TRA n = 1200 ===
+Power thuc te voi 1200/nhom: 83.6%
+  Neu uplift that = 3.0 diem %: power = 43.2%
+  Neu uplift that = 4.0 diem %: power = 65.8%
+  Neu uplift that = 4.5 diem %: power = 75.6%
+  Neu uplift that = 5.0 diem %: power = 83.6%
+
+=== CANH BAO: neu '5%' la tang TUONG DOI (20% -> 21%) ===
+n moi nhom = 25583
+
+=== BANG DO NHAY: n moi nhom (power 80%) ===
+baseline | +3pp | +4pp | +5pp | +6pp
+     15% |  2402 |  1384 |   906 |   643
+     20% |  2943 |  1683 |  1094 |   772
+     25% |  3397 |  1933 |  1251 |   878
+
+=== BANG DO NHAY: n moi nhom (power 90%) ===
+baseline | +3pp | +4pp | +5pp | +6pp
+     15% |  3215 |  1852 |  1212 |   860
+     20% |  3939 |  2252 |  1464 |  1032
+     25% |  4546 |  2587 |  1674 |  1175
+
+=== THOI GIAN TUYEN ===
+Tong can 2400 nguoi; voi 3000 nguoi du dieu kien/thang -> ~24 ngay
+
+EXIT_CODE=0

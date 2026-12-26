@@ -1,0 +1,17 @@
+INFO:     Started server process [7]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8080 (Press CTRL+C to quit)
+INFO:     127.0.0.1:46990 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46994 - "GET /api/v1/safety/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47008 - "GET /api/v1/camunda/status?limit=8 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47000 - "GET /api/help-queue?status=OPEN HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47000 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47008 - "GET /api/metrics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46994 - "GET /api/help-queue?status=ALL HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47014 - "GET /api/v1/safety/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47012 - "GET /api/v1/camunda/status?limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47026 - "GET /api/v1/safety/audit-logs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47026 - "GET /api/v1/safety/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47012 - "GET /api/help-queue?status=OPEN HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47014 - "GET /api/v1/camunda/status?limit=8 HTTP/1.1" 200 OK

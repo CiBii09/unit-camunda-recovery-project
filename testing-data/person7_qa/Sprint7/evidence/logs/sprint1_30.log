@@ -1,0 +1,14 @@
+python3 -m pytest testing-data/person7_qa/Sprint1/30_scenarios/test_30_scenarios.py -q -p no:cacheprovider --junitxml=<QA_WORKSPACE>/sprint7/evidence/logs/sprint1_30.xml
+..............................                                           [100%]
+=============================== warnings summary ===============================
+../../../..<PYTHON_RUNTIME>/lib/python3.12/site-packages/anyio/pytest_plugin.py:14
+  <PYTHON_RUNTIME>/lib/python3.12/site-packages/anyio/pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+30 passed, 1 warning in 0.11s
+
+EXIT_CODE=0

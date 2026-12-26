@@ -1,0 +1,16 @@
+UI01 PASS — Staff Help Queue rendered; help queue and delivery status API returned 200
+UI02 PASS — Dashboard rendered and five local API paths returned 200
+UI03 PASS — Navigation back; no uncaught JavaScript page errors
+200 http://localhost:8080/api/v1/safety/status
+200 http://localhost:8080/api/v1/camunda/status?limit=8
+200 http://localhost:8080/api/help-queue?status=OPEN
+200 http://localhost:8080/health
+200 http://localhost:8080/api/metrics
+200 http://localhost:8080/api/help-queue?status=ALL
+200 http://localhost:8080/api/v1/safety/status
+200 http://localhost:8080/api/v1/camunda/status?limit=20
+200 http://localhost:8080/api/v1/safety/audit-logs
+200 http://localhost:8080/api/v1/safety/status
+200 http://localhost:8080/api/help-queue?status=OPEN
+200 http://localhost:8080/api/v1/camunda/status?limit=8
+EXIT_CODE=0

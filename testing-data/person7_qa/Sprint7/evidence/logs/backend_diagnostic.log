@@ -1,0 +1,21 @@
+DIAGNOSTIC ONLY: local compatibility symlink to current Sprint1 fixture; NOT in repository baseline
+lrwxrwxrwx 1 agent agent 49 Dec 26 21:11 testing-data/person7_qa/UNIT_QA_Fixed_Package/02_Test_Data_1000.csv -> ../Sprint1/master_test_plan/02_Test_Data_1000.csv
+........................................................................ [ 29%]
+........................................................................ [ 59%]
+........................................................................ [ 88%]
+...........................                                              [100%]
+=============================== warnings summary ===============================
+../../../..<PYTHON_RUNTIME>/lib/python3.12/site-packages/anyio/pytest_plugin.py:14
+  <PYTHON_RUNTIME>/lib/python3.12/site-packages/anyio/pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+../../../..<PYTHON_RUNTIME>/lib/python3.12/site-packages/fastapi/testclient.py:1
+  <PYTHON_RUNTIME>/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+243 passed, 2 warnings in 7.77s
+EXIT_CODE=0

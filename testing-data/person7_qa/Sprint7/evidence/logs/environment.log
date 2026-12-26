@@ -1,0 +1,7 @@
+Python 3.12.16
+pytest 9.2.0
+v24.24.0
+openjdk version "21.0.13.1" 2026-11-17
+OpenJDK Runtime Environment (build 21.0.13.1+2-1-deb13u1-Debian)
+OpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-deb13u1-Debian, mixed mode, sharing)
+fastapi 0.141.1 pydantic 2.13.4 httpx 0.28.1

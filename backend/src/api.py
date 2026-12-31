@@ -15,7 +15,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.application_status import ApplicationStatusProvider
-from src.camunda_delivery_status_service import CamundaDeliveryStatusService
+from src.camunda_delivery_status_service import (
+    CamundaDeliveryStatusService,
+    ReceiptNotFoundError,
+)
 from src.camunda_stop_publisher import CamundaStopPublishError, CamundaStopPublisher
 from src.dashboard_metrics_service import DashboardMetricsService
 from src.event_processor import EventProcessor
@@ -151,6 +154,25 @@ class CamundaDeliveryStatusRequest(StrictRequest):
     )
     delivery_status: str | None = Field(default=None, alias="deliveryStatus", max_length=128)
     sent_at: str | None = Field(default=None, alias="sentAt", max_length=64)
+
+
+class CamundaDeliveryReceiptRequest(StrictRequest):
+    idempotency_key: str = Field(alias="idempotencyKey", min_length=1, max_length=255)
+    process_instance_key: int = Field(alias="processInstanceKey", gt=0)
+    attempt_number: int = Field(alias="attemptNumber", ge=0)
+    delivery_status: Literal["SENT", "FAILED", "DELIVERED", "OPT_OUT"] = Field(
+        alias="deliveryStatus"
+    )
+    gateway_message_id: str | None = Field(
+        default=None, alias="gatewayMessageId", max_length=255
+    )
+
+
+class CamundaProcessStatusRequest(StrictRequest):
+    process_instance_key: int = Field(alias="processInstanceKey", gt=0)
+    application_id: str = Field(alias="applicationId", min_length=1, max_length=255)
+    process_status: Literal["STOPPED"] = Field(alias="processStatus")
+    stop_event_id: str = Field(alias="stopEventId", min_length=1, max_length=255)
 
 
 class KillSwitchRequest(StrictRequest):
@@ -471,6 +493,55 @@ def record_camunda_delivery_status(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return saved
+
+
+@app.post("/api/v1/camunda/receipt")
+def record_camunda_delivery_receipt(
+    request: CamundaDeliveryReceiptRequest,
+    authorization: str | None = Header(default=None),
+):
+    expected_token = os.getenv("GATEWAY_WEBHOOK_TOKEN", "")
+    if not expected_token:
+        raise HTTPException(
+            status_code=503,
+            detail="Gateway webhook authentication is not configured",
+        )
+    if not isinstance(authorization, str) or not secrets.compare_digest(
+        authorization, f"Bearer {expected_token}"
+    ):
+        raise HTTPException(status_code=401, detail="Invalid gateway credentials")
+    try:
+        saved = camunda_delivery_status_service.record_receipt(
+            request.model_dump(by_alias=False)
+        )
+    except ValueError as exc:
+        if isinstance(exc, ReceiptNotFoundError):
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return saved
+
+
+@app.get("/api/v1/camunda/process-status")
+def get_camunda_process_status(limit: int = 100):
+    try:
+        statuses = camunda_delivery_status_service.list_process_statuses(limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"count": len(statuses), "statuses": statuses}
+
+
+@app.post("/api/v1/camunda/process-status")
+def record_camunda_process_status(
+    request: CamundaProcessStatusRequest,
+    authorization: str | None = Header(default=None),
+):
+    _worker_authorized(authorization)
+    try:
+        return camunda_delivery_status_service.record_process_status(
+            request.model_dump(by_alias=False)
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/help-queue")

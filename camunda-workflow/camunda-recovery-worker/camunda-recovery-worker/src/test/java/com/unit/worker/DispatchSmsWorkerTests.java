@@ -10,6 +10,7 @@ import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
@@ -48,7 +49,8 @@ class DispatchSmsWorkerTests {
         allowCustomerPayload(customerContactClient);
 
         when(smsGatewayClient.send(
-                "req-1", 3, "+15550000000", "Reminder"))
+                IDEMPOTENCY_KEY, "APP-1", 700L, 0, 3,
+                "+15550000000", "Reminder"))
                 .thenReturn(receipt());
 
         DispatchSmsWorker worker = worker(
@@ -66,12 +68,16 @@ class DispatchSmsWorkerTests {
         order.verify(suppressionClient, times(2)).checkBeforeDispatch(
                 "opaque-ref-123", "BANK_A", "APP-1");
         order.verify(smsGatewayClient).send(
-                "req-1", 3, "+15550000000", "Reminder");
+                IDEMPOTENCY_KEY, "APP-1", 700L, 0, 3,
+                "+15550000000", "Reminder");
 
         verify(smsGatewayClient, times(1)).send(
-                "req-1", 3, "+15550000000", "Reminder");
+                IDEMPOTENCY_KEY, "APP-1", 700L, 0, 3,
+                "+15550000000", "Reminder");
         verify(customerContactClient, times(1))
                 .getSmsPayload("CREF-1", "APP-1");
+        verify(quotaClient).reserve(
+                RESERVATION_KEY, IDEMPOTENCY_KEY, 1, "BANK_A", "APP-1");
         verify(store).markSideEffectStarted(
                 eq(IDEMPOTENCY_KEY), anyString());
         verify(store, times(2)).claim(eq(IDEMPOTENCY_KEY), anyString());
@@ -113,7 +119,8 @@ class DispatchSmsWorkerTests {
         verify(suppressionClient).checkBeforeDispatch(
                 "opaque-ref-123", "BANK_A", "APP-1");
         verify(smsGatewayClient, never()).send(
-                anyString(), anyInt(), anyString(), anyString());
+                anyString(), anyString(), anyLong(), anyInt(), anyInt(),
+                anyString(), anyString());
         verify(customerContactClient, never())
                 .getSmsPayload(anyString(), anyString());
         verify(quotaClient, never()).reserve(
@@ -160,7 +167,8 @@ class DispatchSmsWorkerTests {
         verify(store, never()).markSideEffectStarted(
                         eq(IDEMPOTENCY_KEY), anyString());
         verify(smsGatewayClient, never()).send(
-                        anyString(), anyInt(), anyString(), anyString());
+                        anyString(), anyString(), anyLong(), anyInt(), anyInt(),
+                        anyString(), anyString());
         verify(store).markCompleted(
                         eq(IDEMPOTENCY_KEY), anyString(),
                         org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
@@ -192,7 +200,8 @@ class DispatchSmsWorkerTests {
         worker.handleJob(client, activatedJob());
 
         verify(smsGatewayClient, never()).send(
-                anyString(), anyInt(), anyString(), anyString());
+                anyString(), anyString(), anyLong(), anyInt(), anyInt(),
+                anyString(), anyString());
         verify(suppressionClient, never()).checkBeforeDispatch(
                 anyString(), anyString(), anyString());
         verify(store).markCompleted(
@@ -235,7 +244,8 @@ class DispatchSmsWorkerTests {
         worker.handleJob(client, activatedJob());
 
         verify(smsGatewayClient, never()).send(
-                anyString(), anyInt(), anyString(), anyString());
+                anyString(), anyString(), anyLong(), anyInt(), anyInt(),
+                anyString(), anyString());
         verify(store).markCompleted(
                 eq(IDEMPOTENCY_KEY), anyString(),
                 org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
@@ -280,7 +290,8 @@ class DispatchSmsWorkerTests {
         worker.handleJob(client, activatedJob());
 
         verify(smsGatewayClient, never()).send(
-                anyString(), anyInt(), anyString(), anyString());
+                anyString(), anyString(), anyLong(), anyInt(), anyInt(),
+                anyString(), anyString());
         verify(store).markCompleted(
                 eq(IDEMPOTENCY_KEY), anyString(),
                 org.mockito.ArgumentMatchers.<Map<String, Object>>argThat(
@@ -312,7 +323,8 @@ class DispatchSmsWorkerTests {
         allowCustomerPayload(customerContactClient);
 
         when(smsGatewayClient.send(
-                "req-1", 3, "+15550000000", "Reminder"))
+                IDEMPOTENCY_KEY, "APP-1", 700L, 0, 3,
+                "+15550000000", "Reminder"))
                 .thenReturn(receipt());
         when(quotaClient.markConsumed(anyString()))
                 .thenReturn(Map.of("status", "IN_FLIGHT"));
@@ -326,7 +338,8 @@ class DispatchSmsWorkerTests {
         worker.handleJob(client, activatedJob());
 
         verify(smsGatewayClient, times(1)).send(
-                "req-1", 3, "+15550000000", "Reminder");
+                IDEMPOTENCY_KEY, "APP-1", 700L, 0, 3,
+                "+15550000000", "Reminder");
         verify(quotaClient).requireReconciliation(RESERVATION_KEY);
         verify(store).markCompleted(
                 eq(IDEMPOTENCY_KEY), anyString(),
@@ -371,7 +384,8 @@ class DispatchSmsWorkerTests {
         verify(store, never()).markSideEffectStarted(
                 anyString(), anyString());
         verify(smsGatewayClient, never()).send(
-                anyString(), anyInt(), anyString(), anyString());
+                anyString(), anyString(), anyLong(), anyInt(), anyInt(),
+                anyString(), anyString());
         verify(client).newFailCommand(42L);
     }
 
@@ -396,7 +410,8 @@ class DispatchSmsWorkerTests {
         org.mockito.Mockito.doThrow(
                 new IllegalStateException("Gateway timed out"))
                 .when(smsGatewayClient)
-                .send("req-1", 3, "+15550000000", "Reminder");
+                .send(IDEMPOTENCY_KEY, "APP-1", 700L, 0, 3,
+                        "+15550000000", "Reminder");
 
         DispatchSmsWorker worker = worker(
                 store, retryPolicy, suppressionClient,
@@ -415,9 +430,50 @@ class DispatchSmsWorkerTests {
         verify(store, never()).release(
                 eq(IDEMPOTENCY_KEY), anyString());
         verify(smsGatewayClient, times(1)).send(
-                "req-1", 3, "+15550000000", "Reminder");
+                IDEMPOTENCY_KEY, "APP-1", 700L, 0, 3,
+                "+15550000000", "Reminder");
         verify(client).newFailCommand(42L);
         verify(client).newFailCommand(43L);
+    }
+
+    @Test
+    void confirmedUnprocessedGatewayFailureReleasesQuotaAndUsesRetryAfter() {
+        IdempotencyStore store = mock(IdempotencyStore.class);
+        WorkerRetryPolicy retryPolicy = retryPolicy();
+        SuppressionClient suppressionClient = mock(SuppressionClient.class);
+        SmsGatewayClient smsGatewayClient = mock(SmsGatewayClient.class);
+        CustomerContactClient customerContactClient = mock(CustomerContactClient.class);
+        SafetyControlClient safetyControlClient = mock(SafetyControlClient.class);
+        WorkerQuotaClient quotaClient = mockQuotaClient();
+
+        when(store.claim(eq(IDEMPOTENCY_KEY), anyString()))
+                .thenReturn(IdempotencyStore.ClaimResult.CLAIMED);
+        allowSuppression(suppressionClient);
+        allowSafety(safetyControlClient);
+        allowCustomerPayload(customerContactClient);
+        org.mockito.Mockito.doThrow(new SmsGatewayClient.GatewayException(
+                "SMS gateway unavailable before processing",
+                null,
+                true,
+                Duration.ofSeconds(17)))
+                .when(smsGatewayClient)
+                .send(IDEMPOTENCY_KEY, "APP-1", 700L, 0, 3,
+                        "+15550000000", "Reminder");
+
+        DispatchSmsWorker worker = worker(
+                store, retryPolicy, suppressionClient,
+                smsGatewayClient, customerContactClient,
+                safetyControlClient, quotaClient);
+        JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
+
+        worker.handleJob(client, activatedJob());
+
+        verify(quotaClient).confirmNotSent(RESERVATION_KEY);
+        verify(store).release(eq(IDEMPOTENCY_KEY), anyString());
+        verify(client.newFailCommand(42L)
+                .retries(2)
+                .errorMessage("SMS gateway rejected the request before sending"))
+                .retryBackoff(Duration.ofSeconds(17));
     }
 
     private DispatchSmsWorker worker(
@@ -505,10 +561,8 @@ class DispatchSmsWorkerTests {
         when(job.getRetries()).thenReturn(3);
         when(job.getVariablesAsMap()).thenReturn(Map.of(
                 "attemptNumber", 0,
-                "requestId", "req-1",
                 "assignment_ref", "opaque-ref-123",
                 "bank", "BANK_A",
-                "application_id", "APP-1",
                 "customerRefId", "CREF-1",
                 "applicationId", "APP-1"));
         return job;

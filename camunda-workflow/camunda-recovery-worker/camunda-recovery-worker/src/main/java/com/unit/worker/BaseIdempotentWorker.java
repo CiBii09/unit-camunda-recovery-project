@@ -81,7 +81,7 @@ public abstract class BaseIdempotentWorker {
                         + "[JobKey: {}, IdempotencyKey: {}, ErrorType: {}]",
                         jobKey, idempotencyKey, releaseError.getClass().getSimpleName());
             }
-            failJob(client, job, e.getMessage(), true);
+            failJob(client, job, e.getMessage(), true, e.retryBackoff());
             return;
         } catch (UncertainSideEffectException e) {
             log.error("Tác động bên ngoài chưa xác định; giữ claim để tránh gửi trùng "
@@ -164,8 +164,19 @@ public abstract class BaseIdempotentWorker {
     }
 
     private boolean failJob(JobClient client, ActivatedJob job, String message, boolean retryable) {
+        return failJob(client, job, message, retryable, null);
+    }
+
+    private boolean failJob(
+            JobClient client,
+            ActivatedJob job,
+            String message,
+            boolean retryable,
+            Duration retryBackoff) {
         int retries = retryable ? retryPolicy.retriesAfterFailure(job.getRetries()) : 0;
-        Duration backoff = retryPolicy.backoffFor(job.getRetries());
+        Duration backoff = retryBackoff == null
+                ? retryPolicy.backoffFor(job.getRetries())
+                : retryBackoff;
         String errorMessage = message == null || message.isBlank()
                 ? "Worker could not process the job"
                 : message;
@@ -239,8 +250,20 @@ public abstract class BaseIdempotentWorker {
 
     protected static class SafeToRetryException extends Exception {
 
+        private final Duration retryBackoff;
+
         protected SafeToRetryException(String message, Exception cause) {
+            this(message, cause, null);
+        }
+
+        protected SafeToRetryException(
+                String message, Exception cause, Duration retryBackoff) {
             super(message, cause);
+            this.retryBackoff = retryBackoff;
+        }
+
+        private Duration retryBackoff() {
+            return retryBackoff;
         }
     }
 

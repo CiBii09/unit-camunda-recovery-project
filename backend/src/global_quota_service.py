@@ -222,6 +222,48 @@ class GlobalQuotaService:
                             "with different metadata."
                         )
 
+                    if result["status"] in (self.RELEASED, self.EXPIRED):
+                        used = self._count_quota_usage(conn, now)
+                        if used >= self.quota_limit:
+                            conn.commit()
+                            return {
+                                "allowed": False,
+                                "created": False,
+                                "metadata": metadata or {},
+                                "status": "QUOTA_EXCEEDED",
+                                "used": used,
+                                "limit": self.quota_limit,
+                            }
+
+                        conn.execute(
+                            """
+                            UPDATE global_quota_reservations
+                            SET status = ?, created_at = ?, updated_at = ?,
+                                expires_at = ?, consumed_at = NULL
+                            WHERE idempotency_key = ?
+                            """,
+                            (
+                                self.RESERVED,
+                                now,
+                                now,
+                                expires_at,
+                                idempotency_key,
+                            ),
+                        )
+                        existing = conn.execute(
+                            """
+                            SELECT *
+                            FROM global_quota_reservations
+                            WHERE idempotency_key = ?
+                            """,
+                            (idempotency_key,),
+                        ).fetchone()
+                        result = self._row_to_dict(existing)
+                        conn.commit()
+                        result["created"] = False
+                        result["allowed"] = True
+                        return result
+
                     conn.commit()
                     result["created"] = False
                     result["allowed"] = result["status"] == self.RESERVED

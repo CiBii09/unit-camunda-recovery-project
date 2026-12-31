@@ -58,6 +58,19 @@ public class CamundaStatusSyncClient {
                 .toBodilessEntity();
     }
 
+    public void reportStopped(
+            ActivatedJob job, String applicationId, String stopEventId) {
+        restClient.post()
+                .uri("/api/v1/camunda/process-status")
+                .body(new ProcessStatusReport(
+                        job.getProcessInstanceKey(),
+                        applicationId,
+                        "STOPPED",
+                        stopEventId))
+                .retrieve()
+                .toBodilessEntity();
+    }
+
     private static String text(Object value) {
         return value instanceof String text && !text.isBlank() ? text : null;
     }
@@ -73,5 +86,12 @@ public class CamundaStatusSyncClient {
             @JsonProperty("gatewayMessageId") String gatewayMessageId,
             @JsonProperty("deliveryStatus") String deliveryStatus,
             @JsonProperty("sentAt") String sentAt) {
+    }
+
+    private record ProcessStatusReport(
+            @JsonProperty("processInstanceKey") long processInstanceKey,
+            @JsonProperty("applicationId") String applicationId,
+            @JsonProperty("processStatus") String processStatus,
+            @JsonProperty("stopEventId") String stopEventId) {
     }
 }

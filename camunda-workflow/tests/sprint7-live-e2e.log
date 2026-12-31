@@ -51,11 +51,18 @@ Scenario D — transient gateway recovery
 
 Operate UI evidence
 - sprint7-operate-a-instance.png
-- sprint7-operate-c-stop-instance.png
+- sprint7-operate-b-receipt-stop.png
+- sprint7-operate-c-stop-retry.png
 - sprint7-operate-no-incidents.png
+- sprint7-operate-legacy-active-instances.png (separate view of the two
+  pre-existing active instances; not part of the SCRUM-15 test runs)
 - Dashboard showed 0 incidents. It also showed two older active instances,
   2251799813686933 and 2251799813686108, which predate this run and were left
   untouched. All SCRUM-15 instances listed above were terminal with 0 incidents.
+- Operate screenshots hide the Variables panel to avoid exposing synthetic
+  application/customer references. Backend status was verified during the live
+  run and is recorded above; the Backend UI was no longer running during this
+  screenshot recapture.
 
 Validation
 - Worker: .\gradlew test --rerun-tasks --info — 57 passed, 0 failed.

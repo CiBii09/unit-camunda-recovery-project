@@ -1,0 +1,20 @@
+﻿Nhóm,Chỉ số,Giá trị,Ghi chú
+Phân nhóm,Treatment / Control,165 / 135,Kỳ vọng 150 / 150 (treatment_bp = 5000)
+Phân nhóm,SRM chi-square (p),3.000 (0.0833),"Không lệch tỷ lệ chia (p ≥ 0,001)"
+Phân nhóm,Kiểm tra gán nhóm đạt,6/6,
+ITT,Tỷ lệ hoàn tất Treatment,25.45% (42/165),Wilson 95%: 19.42% đến 32.61%
+ITT,Tỷ lệ hoàn tất Control,23.70% (32/135),Wilson 95%: 17.32% đến 31.54%
+ITT,Chênh lệch (điểm %),1.75,Newcombe 95%: -8.14 đến 11.34
+ITT,RR,1.074,95%: 0.720 đến 1.602
+ITT,p-value (hai phía),0.7264,Không có ý nghĩa thống kê
+ITT,Power tại cỡ mẫu hiện có (5 điểm %),17.6%,Cần 1.094 mỗi nhóm để đạt 80%
+Tác hại,Opt-out Treatment / Control,2 / 1,"Chênh 0.47 điểm %, CI -2.98 đến 3.63"
+Chi phí (trial),Chi phí nhắn tin nhóm Treatment (VND),"132,000",800 VND × 165 người (giả định RFP Annex E)
+Chi phí (trial),Tài khoản tăng thêm (ước lượng),2.89,CI của chênh lệch bao 0
+Chi phí (trial),Chi phí mỗi tài khoản tăng thêm (VND),"45,692",Chỉ mang tính tham khảo vì CI bao 0
+Annex E (tháng),Chi phí vận hành mỗi tháng (triệu VND),14.40,"8 + 2,4 + 4,0 (chưa gồm Camunda, L = 0)"
+Annex E (tháng),"RFP: tăng 5 điểm %, đạt toàn bộ: đóng góp ròng (triệu VND/tháng)",23.10,"Khớp 23,1 của tài liệu 8.1"
+Annex E (tháng),"RFP: tăng 5 điểm %, đạt một nửa (triệu VND/tháng)",4.35,"Khớp 4,35 của tài liệu 8.1"
+Annex E (tháng),Quan sát: đóng góp ròng tại ước lượng (triệu VND/tháng),-1.27,CI: -75.47 đến 70.63
+Annex E (cổng),Mức tăng cần cho cổng hoàn vốn 18 tháng (điểm %),6.37,"L = 0, đạt toàn bộ; 8.1 mục 11.2 ghi 6,37"
+Annex E (cổng),Kết luận cổng 18 tháng,Chưa kết luận được,"Ước lượng 1.75 < 6.37 điểm %, nhưng CI lên tới 11.34"

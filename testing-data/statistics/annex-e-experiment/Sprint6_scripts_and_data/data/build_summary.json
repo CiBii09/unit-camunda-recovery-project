@@ -1,0 +1,32 @@
+{
+ "events": 5035,
+ "applications": 1000,
+ "event_types": {
+  "APPLICATION_STARTED": 1000,
+  "STEP_SUBMITTED": 1000,
+  "EVIDENCE_ACCEPTED": 608,
+  "APPLICATION_PROGRESS": 1000,
+  "AWAITING_APPLICANT": 880,
+  "CONTACT_PREFERENCE_UPDATED": 246,
+  "APPLICATION_COMPLETED": 116,
+  "APPLICATION_WITHDRAWN": 45,
+  "APPLICATION_EXPIRED": 50,
+  "APPLICATION_REJECTED": 30,
+  "APPLICATION_BLOCKED": 30,
+  "AWAITING_BANK": 30
+ },
+ "cohorts": {
+  "ELIGIBLE": 300,
+  "EXCLUDED": 300,
+  "NOT_YET_ELIGIBLE": 200,
+  "SOURCE_UNKNOWN": 200
+ },
+ "arms": {
+  "TREATMENT": 165,
+  "CONTROL": 135
+ },
+ "edge_cases": {
+  "unverified_completion": 3,
+  "completion_at_window_end": 2
+ }
+}

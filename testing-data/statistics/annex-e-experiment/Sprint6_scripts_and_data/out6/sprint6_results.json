@@ -1,0 +1,224 @@
+{
+ "data_source": "Dữ liệu replay mô phỏng Sprint 5 (SYNTHETIC_NOT_BANK_LABELED); thay bằng log trial thật của Backend khi có",
+ "assignment": {
+  "n_treatment": 165,
+  "n_control": 135,
+  "treatment_bp": 5000,
+  "srm_chi2": 3.0,
+  "srm_p": 0.08326451666355043,
+  "rederive_mismatch": 0,
+  "cohorts": {
+   "ELIGIBLE": 300,
+   "EXCLUDED": 300,
+   "NOT_YET_ELIGIBLE": 200,
+   "SOURCE_UNKNOWN": 200
+  },
+  "checks": [
+   {
+    "id": "C1",
+    "name": "Mỗi applicant_key chỉ có đúng 1 dòng gán nhóm",
+    "passed": true,
+    "detail": "300 dòng, 300 khóa khác nhau"
+   },
+   {
+    "id": "C2",
+    "name": "Chỉ hồ sơ ELIGIBLE được gán nhóm (không rò rỉ nhóm loại trừ / chưa đủ điều kiện / không rõ nguồn)",
+    "passed": true,
+    "detail": "300 ELIGIBLE, 300 được gán, 0 hồ sơ khác nhóm có nhóm"
+   },
+   {
+    "id": "C3",
+    "name": "Nhóm trong bảng gán khớp nhóm trong bảng hồ sơ",
+    "passed": true,
+    "detail": "0 dòng lệch"
+   },
+   {
+    "id": "C4",
+    "name": "Tính lại HMAC-SHA256 bucket và nhóm từ applicant_key cho đúng kết quả đã lưu (gán ổn định, xác định)",
+    "passed": true,
+    "detail": "0 dòng lệch / 300"
+   },
+   {
+    "id": "C5",
+    "name": "Chỉ có 1 experiment_id, 1 treatment_share_bp, 1 algorithm_version (đóng băng cấu hình)",
+    "passed": true,
+    "detail": "EXP-ONB-RECOVERY-001; 5000 bp; hmac-sha256-v2"
+   },
+   {
+    "id": "C6",
+    "name": "Không có sample-ratio mismatch (SRM chi-square, df = 1, cảnh báo nếu p < 0,001)",
+    "passed": true,
+    "detail": "chi2 = 3.000, p = 0.0833; kỳ vọng 150/150, thực tế 165/135"
+   }
+  ]
+ },
+ "balance": [
+  {
+   "key": "hours_started_to_index",
+   "label": "Số giờ từ lúc bắt đầu hồ sơ đến lúc gán nhóm",
+   "mean_t": 96.0,
+   "mean_c": 96.0,
+   "smd": 0.0
+  },
+  {
+   "key": "events_before_assignment",
+   "label": "Số sự kiện trước khi gán nhóm",
+   "mean_t": 4.86060606060606,
+   "mean_c": 4.9037037037037035,
+   "smd": -0.0663302107131052
+  },
+  {
+   "key": "evidence_accepted",
+   "label": "Số sự kiện EVIDENCE_ACCEPTED trước khi gán",
+   "mean_t": 0.6424242424242425,
+   "mean_c": 0.6814814814814815,
+   "smd": -0.08235815743710771
+  },
+  {
+   "key": "contact_pref_updated",
+   "label": "Số sự kiện CONTACT_PREFERENCE_UPDATED trước khi gán",
+   "mean_t": 0.21818181818181817,
+   "mean_c": 0.2222222222222222,
+   "smd": -0.009717621285607398
+  },
+  {
+   "key": "status_age_seconds",
+   "label": "Tuổi trạng thái nguồn (giây)",
+   "mean_t": 10.0,
+   "mean_c": 10.0,
+   "smd": 0.0
+  }
+ ],
+ "itt": {
+  "window_days": 14,
+  "treatment_share": 0.5,
+  "n": {
+   "treatment": 165,
+   "control": 135
+  },
+  "completed": {
+   "treatment": 42,
+   "control": 32
+  },
+  "rate": {
+   "treatment": 0.2545454545454545,
+   "control": 0.23703703703703705
+  },
+  "wilson_95": {
+   "treatment": [
+    0.19418759441067007,
+    0.32607241420474825
+   ],
+   "control": [
+    0.17320222425057374,
+    0.3154231431067912
+   ]
+  },
+  "diff_pp": {
+   "estimate": 1.7508417508417473,
+   "ci95": [
+    -8.142313915996287,
+    11.337806485096824
+   ]
+  },
+  "rel_uplift": {
+   "rr": 1.0738636363636362,
+   "ci95": [
+    0.7200375098786999,
+    1.6015597710991494
+   ],
+   "uplift_pct": 7.386363636363624
+  },
+  "z": 0.3499824754287014,
+  "p_value_two_sided": 0.7263518495415227,
+  "srm": {
+   "chi2": 3.0,
+   "p": 0.08326451666355043,
+   "alert_if_p_below": 0.001
+  },
+  "power_at_observed_n_for_5pp": 0.17607637585403463,
+  "n_per_arm_needed_8_2": 1094,
+  "n_per_arm_closed_form_approx": 1091,
+  "harm_opt_out": {
+   "treatment": 2,
+   "control": 1,
+   "rate_treatment": 0.012121212121212121,
+   "rate_control": 0.007407407407407408,
+   "diff_pp": [
+    0.47138047138047134,
+    -2.9781793941971015,
+    3.6299295706053716
+   ]
+  },
+  "sms_delivered": {
+   "TREATMENT": 121,
+   "CONTROL": 0
+  },
+  "sms_delivered_per_arm_rate": {
+   "treatment": 0.7333333333333333
+  },
+  "data_checks": {
+   "events_in_window_excluded_late": 9,
+   "completions_unverified_not_counted": 3,
+   "reconcile_mismatch_with_application_table": 0
+  },
+  "disclaimer": "Du lieu va ket qua TONG HOP (DGP mo ta trong build_dataset.py); khong phai bang chung hieu qua that."
+ },
+ "params": {
+  "eligible_per_month": 3000,
+  "contribution_vnd": 250000,
+  "fixed_vnd": 8000000,
+  "msg_cost_vnd": 800,
+  "assist_tasks": 200,
+  "assist_min": 6,
+  "assist_rate": 200000,
+  "investment_vnd": 600000000,
+  "L_million": 0.0
+ },
+ "monthly": {
+  "msg": 2400000,
+  "assist": 4000000.0,
+  "fixed": 8000000,
+  "total": 14400000.0
+ },
+ "scenarios": {
+  "rfp_full": {
+   "extra_accounts": 150.0,
+   "gross": 37500000.0,
+   "net": 23100000.0,
+   "payback": 25.974025974025974
+  },
+  "rfp_half": {
+   "extra_accounts": 75.0,
+   "gross": 18750000.0,
+   "net": 4350000.0,
+   "payback": 137.93103448275863
+  },
+  "obs_point": {
+   "extra_accounts": 52.52525252525242,
+   "gross": 13131313.131313104,
+   "net": -1268686.8686868958,
+   "payback": null
+  },
+  "obs_lo": {
+   "extra_accounts": -244.2694174798886,
+   "gross": -61067354.36997215,
+   "net": -75467354.36997214,
+   "payback": null
+  },
+  "obs_hi": {
+   "extra_accounts": 340.1341945529047,
+   "gross": 85033548.63822618,
+   "net": 70633548.63822618,
+   "payback": 8.494547018628566
+  }
+ },
+ "need_uplift_pp_18m": 6.364444444444444,
+ "need_uplift_pp_18m_rounded_up": 6.37,
+ "trial": {
+  "msg_cost": 132000,
+  "extra_accounts": 2.888888888888883,
+  "cost_per_extra": 45692.30769230778,
+  "value_extra": 722222.2222222207
+ }
+}

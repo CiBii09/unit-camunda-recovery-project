@@ -57,12 +57,6 @@ interface CamundaDeliveryStatus {
   updatedAt: string;
 }
 
-interface CamundaProcessStatus {
-  applicationRef: string;
-  processStatus: string;
-  updatedAt: string;
-}
-
 interface QueueTaskItem {
   task_id?: string;
   id?: string;
@@ -85,7 +79,6 @@ export const DashboardPage: React.FC = () => {
   const [metrics, setMetrics] = useState<MetricsPayload>({});
   const [allTasks, setAllTasks] = useState<QueueTaskItem[]>([]);
   const [deliveryStatuses, setDeliveryStatuses] = useState<CamundaDeliveryStatus[]>([]);
-  const [processStatuses, setProcessStatuses] = useState<CamundaProcessStatus[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
 
   // SafetyControls state synced with Backend API (ARC 07)
@@ -117,20 +110,11 @@ export const DashboardPage: React.FC = () => {
     setLoading(true);
     const startTime = performance.now();
     try {
-      const [
-        healthRes,
-        metricsRes,
-        queueRes,
-        deliveryStatusRes,
-        processStatusRes,
-        safetyData,
-        auditData,
-      ] = await Promise.all([
+      const [healthRes, metricsRes, queueRes, deliveryStatusRes, safetyData, auditData] = await Promise.all([
         fetch(`${API_BASE}/health`),
         fetch(`${API_BASE}/api/metrics`),
         fetch(`${API_BASE}/api/help-queue?status=ALL`),
         fetch(`${API_BASE}/api/v1/camunda/status?limit=20`),
-        fetch(`${API_BASE}/api/v1/camunda/process-status?limit=20`).catch(() => null),
         fetchSafetyStateFromApi().catch(() => getSafetyState()),
         fetchSafetyAuditLogsApi().catch(() => []),
       ]);
@@ -154,15 +138,6 @@ export const DashboardPage: React.FC = () => {
         setDeliveryStatuses(
           Array.isArray(statusData?.statuses) ? statusData.statuses : []
         );
-      }
-
-      if (processStatusRes?.ok) {
-        const statusData = await processStatusRes.json();
-        setProcessStatuses(
-          Array.isArray(statusData?.statuses) ? statusData.statuses : []
-        );
-      } else {
-        setProcessStatuses([]);
       }
 
       setSafety(safetyData);
@@ -628,25 +603,6 @@ export const DashboardPage: React.FC = () => {
               </table>
             </div>
           )}
-          <div className="border-t border-slate-100 pt-3">
-            <h5 className="text-xs font-bold text-slate-700">Recovery Process Status</h5>
-            {processStatuses.length === 0 ? (
-              <div className="text-xs text-slate-400 py-2">No stopped recovery processes recorded.</div>
-            ) : (
-              <div className="mt-2 flex flex-wrap gap-2">
-                {processStatuses.map((process, index) => (
-                  <div
-                    key={`${process.applicationRef}:${index}`}
-                    className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px]"
-                  >
-                    <span className="font-mono text-slate-700">{process.applicationRef}</span>
-                    <span className="font-bold text-slate-800">{process.processStatus}</span>
-                    <span className="text-slate-400">{formatVietnamTime(process.updatedAt)}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
       )}
 

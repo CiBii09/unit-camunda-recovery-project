@@ -8,7 +8,6 @@ const gatewayIdToRequestId = new Map(); // Tra cứu nhanh theo gatewayMessageId
 const dlrSeenEvents = new Set(); // Chống xử lý trùng lặp từng sự kiện DLR
 const auditLogs = [];
 const rateLimitWindow = [];
-const gatewayFaultPlan = [];
 const RATE_LIMIT_MAX = 15; // Tối đa 15 request / 5 giây
 const RATE_LIMIT_MS = 5000;
 
@@ -79,51 +78,14 @@ function appendAuditLog(actionType, actor, reason) {
 }
 
 function findRecordByDlrPayload(body) {
-  const requestId = body.idempotencyKey || body.requestId;
-  if (requestId && dbRecords.has(requestId)) {
-    return dbRecords.get(requestId);
+  if (body.requestId && dbRecords.has(body.requestId)) {
+    return dbRecords.get(body.requestId);
   }
   if (body.gatewayMessageId && gatewayIdToRequestId.has(body.gatewayMessageId)) {
     const reqId = gatewayIdToRequestId.get(body.gatewayMessageId);
     return dbRecords.get(reqId) || null;
   }
   return null;
-}
-
-async function sendReceiptToBackend(record, deliveryStatus) {
-  const backendUrl = process.env.GATEWAY_RECEIPT_BASE_URL;
-  const token = process.env.GATEWAY_WEBHOOK_TOKEN;
-  if (!backendUrl && !token) {
-    return;
-  }
-  if (!backendUrl || !token) {
-    throw new Error("Gateway receipt callback configuration is incomplete");
-  }
-  if (!record.idempotencyKey || !record.processInstanceKey
-      || !Number.isInteger(record.attemptNumber)) {
-    throw new Error("Gateway record has no dispatch reconciliation identity");
-  }
-
-  const response = await fetch(
-    `${backendUrl.replace(/\/$/, "")}/api/v1/camunda/receipt`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        idempotencyKey: record.idempotencyKey,
-        processInstanceKey: record.processInstanceKey,
-        attemptNumber: record.attemptNumber,
-        deliveryStatus,
-        gatewayMessageId: record.gatewayMessageId
-      })
-    }
-  );
-  if (!response.ok) {
-    throw new Error(`Backend receipt callback returned HTTP ${response.status}`);
-  }
 }
 
 const server = http.createServer(async (req, res) => {
@@ -298,6 +260,8 @@ const server = http.createServer(async (req, res) => {
         description: "Webhook DLR trùng lặp đã được bỏ qua an toàn, giữ nguyên trạng thái."
       }));
     }
+    dlrSeenEvents.add(dedupKey);
+
     const record = findRecordByDlrPayload(body);
     let effectiveStatus = incomingStatus;
     let effectiveDeliveredAt = deliveredAt;
@@ -346,22 +310,6 @@ const server = http.createServer(async (req, res) => {
       dbRecords.set(record.requestId, record);
     }
 
-    try {
-      if (record) {
-        await sendReceiptToBackend(record, incomingStatus);
-      }
-    } catch {
-      res.writeHead(503, JSON_HEADER);
-      return res.end(JSON.stringify({
-        code: "RECONCILIATION_UNAVAILABLE",
-        success: false,
-        requestId: record.requestId,
-        gatewayMessageId: record.gatewayMessageId,
-        status: record.deliveryStatus
-      }));
-    }
-    dlrSeenEvents.add(dedupKey);
-
     res.writeHead(200, JSON_HEADER);
     return res.end(JSON.stringify({
       code: "00",
@@ -393,31 +341,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     const body = await readBody(req);
-    const requestId = body.idempotencyKey || body.requestId || "REQ_DEFAULT_001";
+    const requestId = body.requestId || "REQ_DEFAULT_001";
     const retryCount = body.retryCount ?? 0;
-    const attemptNumber = body.attemptNumber;
-    const processInstanceKey = body.processInstanceKey;
-    const applicationId = body.applicationId;
     const maxRetries = 3;
     const attemptKey = `ATTEMPT-${requestId}-${retryCount}-${Date.now()}`;
-
-    const plannedFault = gatewayFaultPlan[0];
-    if (plannedFault) {
-      plannedFault.remaining -= 1;
-      if (plannedFault.remaining === 0) {
-        gatewayFaultPlan.shift();
-      }
-      res.setHeader("Retry-After", String(plannedFault.retryAfterSeconds));
-      if (plannedFault.statusCode !== 429) {
-        res.setHeader("X-Request-Processed", "false");
-      }
-      res.writeHead(plannedFault.statusCode, JSON_HEADER);
-      return res.end(JSON.stringify({
-        status: "SIMULATED_GATEWAY_FAILURE",
-        requestId,
-        retryAfterSeconds: plannedFault.retryAfterSeconds
-      }));
-    }
 
     // 1. Chặn hành động "retry mù" khi vượt quá giới hạn (REC 08)
     if (retryCount > maxRetries) {
@@ -483,7 +410,6 @@ const server = http.createServer(async (req, res) => {
 
     // 5. Kiểm tra giới hạn tần suất (Rate Limiting: 429)
     if (!checkRateLimit()) {
-      res.setHeader("Retry-After", "5");
       res.writeHead(429, JSON_HEADER);
       return res.end(JSON.stringify({
         status: "TOO_MANY_REQUESTS",
@@ -500,10 +426,6 @@ const server = http.createServer(async (req, res) => {
 
     dbRecords.set(requestId, {
       requestId,
-      idempotencyKey: body.idempotencyKey || requestId,
-      processInstanceKey,
-      attemptNumber,
-      applicationId,
       processInstanceId: body.processInstanceId || "camunda-proc-default",
       customerId: body.customerId || null,
       phoneNumber: body.phoneNumber || "0901234567",
@@ -553,32 +475,9 @@ const server = http.createServer(async (req, res) => {
     dlrSeenEvents.clear();
     auditLogs.length = 0;
     rateLimitWindow.length = 0;
-    gatewayFaultPlan.length = 0;
     safetyState = createInitialSafetyState();
     res.writeHead(200, JSON_HEADER);
     return res.end(JSON.stringify({ status: "RESET_OK", timestamp: new Date().toISOString() }));
-  }
-
-  if (method === "POST" && cleanUrl === "/api/v1/test/gateway-faults") {
-    const body = await readBody(req);
-    const statusCode = body.statusCode;
-    const count = body.count ?? 1;
-    const retryAfterSeconds = body.retryAfterSeconds ?? 5;
-    if (![429, 502, 503, 504].includes(statusCode)
-        || !Number.isInteger(count) || count < 1 || count > 20
-        || !Number.isInteger(retryAfterSeconds)
-        || retryAfterSeconds < 1 || retryAfterSeconds > 3600) {
-      res.writeHead(400, JSON_HEADER);
-      return res.end(JSON.stringify({ error: "Invalid gateway fault plan" }));
-    }
-    gatewayFaultPlan.push({ statusCode, remaining: count, retryAfterSeconds });
-    res.writeHead(200, JSON_HEADER);
-    return res.end(JSON.stringify({
-      status: "FAULT_PLAN_SET",
-      statusCode,
-      remaining: count,
-      retryAfterSeconds
-    }));
   }
 
   res.writeHead(404, JSON_HEADER);

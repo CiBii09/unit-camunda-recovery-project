@@ -95,21 +95,13 @@
     </bpmn:endEvent>
     <bpmn:subProcess id="stop_subprocess" name="Stop recovery" triggeredByEvent="true">
       <bpmn:startEvent id="stop_start" name="Stop requested" isInterrupting="true">
-        <bpmn:outgoing>flow_stop_status</bpmn:outgoing>
+        <bpmn:outgoing>flow_stop_end</bpmn:outgoing>
         <bpmn:messageEventDefinition id="stop_message_definition" messageRef="RecoveryStopRequested" />
       </bpmn:startEvent>
-      <bpmn:serviceTask id="report_stop_status" name="Synchronize stopped process status">
-        <bpmn:extensionElements>
-          <zeebe:taskDefinition type="report-stop-status-task" retries="3" />
-        </bpmn:extensionElements>
-        <bpmn:incoming>flow_stop_status</bpmn:incoming>
-        <bpmn:outgoing>flow_stop_end</bpmn:outgoing>
-      </bpmn:serviceTask>
       <bpmn:endEvent id="stop_end" name="Recovery cancelled">
         <bpmn:incoming>flow_stop_end</bpmn:incoming>
       </bpmn:endEvent>
-      <bpmn:sequenceFlow id="flow_stop_status" sourceRef="stop_start" targetRef="report_stop_status" />
-      <bpmn:sequenceFlow id="flow_stop_end" sourceRef="report_stop_status" targetRef="stop_end" />
+      <bpmn:sequenceFlow id="flow_stop_end" sourceRef="stop_start" targetRef="stop_end" />
     </bpmn:subProcess>
     <bpmn:sequenceFlow id="flow_start_dispatch" sourceRef="start" targetRef="dispatch_sms" />
     <bpmn:sequenceFlow id="flow_dispatch_decision" sourceRef="dispatch_sms" targetRef="evaluate_dispatch" />
@@ -176,24 +168,17 @@
         <dc:Bounds x="960" y="452" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Shape_StopSubprocess" bpmnElement="stop_subprocess" isExpanded="true">
-          <dc:Bounds x="1050" y="80" width="270" height="120" />
+        <dc:Bounds x="1050" y="80" width="180" height="120" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Shape_StopStart" bpmnElement="stop_start">
         <dc:Bounds x="1070" y="122" width="36" height="36" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Shape_ReportStopStatus" bpmnElement="report_stop_status">
-        <dc:Bounds x="1130" y="100" width="140" height="80" />
-      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Shape_StopEnd" bpmnElement="stop_end">
-        <dc:Bounds x="1280" y="122" width="36" height="36" />
+        <dc:Bounds x="1170" y="122" width="36" height="36" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNEdge id="Edge_StopStatus" bpmnElement="flow_stop_status">
-        <di:waypoint x="1106" y="140" />
-        <di:waypoint x="1130" y="140" />
-      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Edge_StopEnd" bpmnElement="flow_stop_end">
-        <di:waypoint x="1270" y="140" />
-        <di:waypoint x="1280" y="140" />
+        <di:waypoint x="1106" y="140" />
+        <di:waypoint x="1170" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Edge_StartDispatch" bpmnElement="flow_start_dispatch">
         <di:waypoint x="116" y="233" />

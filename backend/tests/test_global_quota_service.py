@@ -177,24 +177,6 @@ def test_confirm_not_sent_releases_in_flight_reservation(tmp_path):
     assert service.get_usage()["used"] == 0
 
 
-def test_confirmed_not_sent_reservation_can_be_retried_with_same_identity(tmp_path):
-    service = make_service(tmp_path, limit=1)
-    metadata = _dispatch_metadata("req-confirmed-not-sent", attempt=0)
-    key = "req-confirmed-not-sent:attempt:1"
-
-    first = service.reserve(key, metadata=metadata)
-    service.mark_in_flight(key)
-    service.confirm_not_sent(key)
-
-    retry = service.reserve(key, metadata=metadata)
-
-    assert first["allowed"] is True
-    assert retry["allowed"] is True
-    assert retry["created"] is False
-    assert retry["status"] == service.RESERVED
-    assert service.get_usage()["used"] == 1
-
-
 def test_concurrent_reservations_never_exceed_global_quota(tmp_path):
     worker_count = 32
     quota_limit = 5

@@ -92,10 +92,6 @@ class WorkflowModelTests {
                 BPMN_NAMESPACE, "startEvent").item(0);
         Element messageDefinition = (Element) stopStart.getElementsByTagNameNS(
                 BPMN_NAMESPACE, "messageEventDefinition").item(0);
-        Element stopStatusTask = (Element) stopSubprocess.getElementsByTagNameNS(
-                BPMN_NAMESPACE, "serviceTask").item(0);
-        Element stopStatusTaskDefinition = (Element) stopStatusTask.getElementsByTagNameNS(
-                ZEEBE_NAMESPACE, "taskDefinition").item(0);
         Element subscription = (Element) bpmn.getElementsByTagNameNS(
                 ZEEBE_NAMESPACE, "subscription").item(0);
 
@@ -113,9 +109,6 @@ class WorkflowModelTests {
         assertEquals("true", stopSubprocess.getAttribute("triggeredByEvent"));
         assertEquals("true", stopStart.getAttribute("isInterrupting"));
         assertEquals("RecoveryStopRequested", messageDefinition.getAttribute("messageRef"));
-        assertEquals("report-stop-status-task", stopStatusTaskDefinition.getAttribute("type"));
-        assertEquals("flow_stop_status", stopStart.getElementsByTagNameNS(
-                BPMN_NAMESPACE, "outgoing").item(0).getTextContent());
         assertEquals("= applicationId", subscription.getAttribute("correlationKey"));
     }
 

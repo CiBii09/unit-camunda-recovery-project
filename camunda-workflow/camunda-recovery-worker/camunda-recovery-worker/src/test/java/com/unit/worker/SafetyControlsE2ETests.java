@@ -13,7 +13,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
@@ -60,8 +59,7 @@ class SafetyControlsE2ETests {
                         "+15550000000", "Mock recovery message"));
 
         when(smsGatewayClient.send(
-                anyString(), anyString(), anyLong(), anyInt(), anyInt(),
-                anyString(), anyString()))
+                anyString(), anyInt(), anyString(), anyString()))
                 .thenAnswer(invocation -> {
                     if (status.get().blocksDispatch()) {
                         gatewayCallsWhileBlocked.incrementAndGet();
@@ -138,8 +136,7 @@ class SafetyControlsE2ETests {
         verify(store, org.mockito.Mockito.never()).release(anyString(), anyString());
 
         verify(smsGatewayClient, times(1)).send(
-                eq("10401:dispatch-sms-task:1"), eq("APP-401"), eq(10_401L),
-                eq(1), anyInt(), anyString(), anyString());
+                eq("REQ-401"), anyInt(), anyString(), anyString());
 
         System.out.printf(
                 "SAFETY_CONTROL event=KILL_SWITCH_ON held=200 sends_while_active=0%n");
@@ -198,8 +195,10 @@ class SafetyControlsE2ETests {
         when(job.getProcessInstanceKey()).thenReturn(10_000L + index);
         when(job.getVariablesAsMap()).thenReturn(Map.of(
                 "attemptNumber", attemptNumber,
+                "requestId", "REQ-" + index,
                 "assignment_ref", "opaque-ref-" + index,
                 "bank", "BANK_A",
+                "application_id", "APP-" + index,
                 "customerRefId", "CREF-" + index,
                 "applicationId", "APP-" + index));
 

@@ -80,11 +80,10 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
 
         Map<String, Object> variables = job.getVariablesAsMap();
 
+        String requestId = requiredString(variables, "requestId");
         String assignmentRef = requiredString(variables, "assignment_ref");
         String bank = requiredString(variables, "bank");
-        String applicationId = variables.containsKey("applicationId")
-                ? requiredString(variables, "applicationId")
-                : requiredString(variables, "application_id");
+        String applicationId = requiredString(variables, "application_id");
 
         SafetyControlClient.SafetyStatus safetyStatus =
                 checkSafetyOrHold(job, idempotencyKey);
@@ -138,19 +137,13 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
                     "Could not retrieve SMS delivery data from backend", e);
         }
 
-        Object attemptValue = variables.get("attemptNumber");
-        if (!(attemptValue instanceof Number attemptNumberValue)) {
-            throw new IllegalArgumentException(
-                    "Required numeric variable 'attemptNumber' is missing");
-        }
-        long attemptNumber = attemptNumberValue.longValue();
-        if (attemptNumber < 0 || attemptNumber >= Integer.MAX_VALUE) {
+        int attempt = 4 - job.getRetries();
+        if (attempt < 1 || attempt > 4) {
             return safeHoldReason(
                     "INVALID_DISPATCH_ATTEMPT", safetyStatus, idempotencyKey);
         }
-        int quotaAttempt = Math.toIntExact(attemptNumber + 1);
 
-        String reservationKey = idempotencyKey + ":attempt:" + quotaAttempt;
+        String reservationKey = idempotencyKey + ":attempt:" + attempt;
         if (!reservationKey.matches("[A-Za-z0-9._:-]{1,200}")) {
             return safeHoldReason(
                     "INVALID_QUOTA_RESERVATION_KEY", safetyStatus, idempotencyKey);
@@ -159,7 +152,7 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
         WorkerQuotaClient.ReservationResult reservation;
         try {
             reservation = quotaClient.reserve(
-                    reservationKey, idempotencyKey, quotaAttempt, bank, applicationId);
+                    reservationKey, requestId, attempt, bank, applicationId);
         } catch (RuntimeException e) {
             log.error("Không thể reserve global SMS quota [IdempotencyKey: {}]",
                     idempotencyKey);
@@ -229,10 +222,7 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
         SmsGatewayClient.GatewayReceipt receipt;
         try {
             receipt = smsGatewayClient.send(
-                    idempotencyKey,
-                    applicationId,
-                    job.getProcessInstanceKey(),
-                    Math.toIntExact(attemptNumber),
+                    requestId,
                     job.getRetries(),
                     smsPayload.phoneNumber(),
                     smsPayload.messageContent());
@@ -240,9 +230,7 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
             if (e.safeToRetry()) {
                 confirmNotSentBestEffort(reservationKey);
                 throw new SafeToRetryException(
-                        "SMS gateway rejected the request before sending",
-                        e,
-                        e.retryAfter());
+                        "SMS gateway connection failed before sending", e);
             }
 
             log.error(
@@ -300,13 +288,13 @@ public class DispatchSmsWorker extends BaseIdempotentWorker {
         }
 
         log.info("SMS sent and quota recorded [IdempotencyKey: {}, Attempt: {}]",
-                idempotencyKey, attemptNumber);
+                idempotencyKey, attempt);
 
         Map<String, Object> processVariables = new LinkedHashMap<>();
         processVariables.put("status", "SENT");
         processVariables.put("quotaReservationKey", reservationKey);
         processVariables.put("quotaStatus", "CONSUMED");
-        processVariables.put("dispatchAttempt", attemptNumber);
+        processVariables.put("dispatchAttempt", attempt);
         processVariables.put("gatewayStatus", receipt.status());
 
         addIfPresent(processVariables, "gatewayMessageId",

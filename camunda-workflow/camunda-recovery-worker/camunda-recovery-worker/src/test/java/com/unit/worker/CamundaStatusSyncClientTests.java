@@ -54,31 +54,4 @@ class CamundaStatusSyncClientTests {
 
         server.verify();
     }
-
-    @Test
-    void reportsStoppedProcessSeparatelyFromDeliveryOutcome() {
-        RestClient.Builder builder = RestClient.builder();
-        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        server.expect(requestTo("http://backend/api/v1/camunda/process-status"))
-                .andExpect(method(HttpMethod.POST))
-                .andExpect(header("Authorization", "Bearer worker-token"))
-                .andExpect(content().json("""
-                        {
-                          "processInstanceKey": 900,
-                          "applicationId": "APP-OPAQUE-9",
-                          "processStatus": "STOPPED",
-                          "stopEventId": "EVT-OPAQUE-9"
-                        }
-                        """, false))
-                .andRespond(withSuccess());
-
-        ActivatedJob job = mock(ActivatedJob.class);
-        when(job.getProcessInstanceKey()).thenReturn(900L);
-
-        CamundaStatusSyncClient client =
-                new CamundaStatusSyncClient(builder, "http://backend", "worker-token");
-        client.reportStopped(job, "APP-OPAQUE-9", "EVT-OPAQUE-9");
-
-        server.verify();
-    }
 }

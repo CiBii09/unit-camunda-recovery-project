@@ -55,25 +55,6 @@ class BaseIdempotentWorkerTests {
     }
 
     @Test
-    void safeFailureUsesGatewayRetryAfterInsteadOfTheDefaultBackoff() {
-        long jobKey = 304L;
-        JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
-        ActivatedJob job = activatedJob(jobKey);
-        SafeRetryWorker worker = new SafeRetryWorker(
-                idempotencyStore,
-                retryPolicy,
-                "test:" + UUID.randomUUID(),
-                Duration.ofSeconds(17));
-
-        worker.handleJob(client, job);
-
-        verify(client.newFailCommand(jobKey)
-                .retries(2)
-                .errorMessage("Failure before side effect"))
-                .retryBackoff(Duration.ofSeconds(17));
-    }
-
-    @Test
     void redeliveryAfterUncertainFailureDoesNotRepeatBusinessLogic() {
         long jobKey = 202L;
         JobClient client = mock(JobClient.class, RETURNS_DEEP_STUBS);
@@ -226,23 +207,13 @@ class BaseIdempotentWorkerTests {
 
         private final String idempotencyKey;
         private final AtomicInteger executionCount = new AtomicInteger();
-        private final Duration retryBackoff;
 
         private SafeRetryWorker(
                 IdempotencyStore idempotencyStore,
                 WorkerRetryPolicy retryPolicy,
                 String idempotencyKey) {
-            this(idempotencyStore, retryPolicy, idempotencyKey, null);
-        }
-
-        private SafeRetryWorker(
-                IdempotencyStore idempotencyStore,
-                WorkerRetryPolicy retryPolicy,
-                String idempotencyKey,
-                Duration retryBackoff) {
             super(idempotencyStore, retryPolicy);
             this.idempotencyKey = idempotencyKey;
-            this.retryBackoff = retryBackoff;
         }
 
         @Override
@@ -254,8 +225,7 @@ class BaseIdempotentWorkerTests {
         protected WorkerResult executeBusinessLogic(
                 JobClient client, ActivatedJob job, String idempotencyKey, String claimToken) throws Exception {
             if (executionCount.incrementAndGet() == 1) {
-                throw new SafeToRetryException(
-                        "Failure before side effect", null, retryBackoff);
+                throw new SafeToRetryException("Failure before side effect", null);
             }
             return WorkerResult.completed();
         }

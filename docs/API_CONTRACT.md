@@ -155,10 +155,6 @@ The base URL above includes `/api/v1`. The backend exposes the following paths u
 
 `GET /api/v1/camunda/status` returns operational delivery fields and a random `applicationRef`; it does not return the raw application ID, idempotency key, or gateway message ID.
 
-The worker reports each dispatch to `POST /api/v1/camunda/status` using `WORKER_API_TOKEN`. The Mock Gateway reports delayed delivery receipts to `POST /api/v1/camunda/receipt` using a separate `GATEWAY_WEBHOOK_TOKEN`. Receipts contain `idempotencyKey`, `processInstanceKey`, `attemptNumber`, `deliveryStatus`, and optional `gatewayMessageId`; only a matching existing dispatch attempt is updated. Duplicate receipts are idempotent and lower-priority receipt states cannot regress a later state. Receipt requests without valid gateway credentials return `401`; unconfigured gateway authentication returns `503`; an unknown attempt returns `404`.
-
-When an interrupting recovery stop is processed, the BPMN stop subprocess calls `POST /api/v1/camunda/process-status` using `WORKER_API_TOKEN` before its end event. This records `processStatus=STOPPED` separately from SMS delivery status. `GET /api/v1/camunda/process-status` exposes only the opaque application reference, process status, and update time to the UI.
-
 Both `POST` responses include `status`, the effective safety state, `auditLogId`, and `timestamp`. Enabling Kill-Switch forces Queue Pause on. Disabling Kill-Switch does not resume the queue, and a queue-resume request while Kill-Switch is active remains paused.
 
 The Camunda 8 worker calls `GET /api/v1/safety/status` before suppression and again immediately before dispatch. If either control is active, or if the safety API is unavailable or malformed, the worker completes into the BPMN Safe Hold branch and synchronizes `dispatchDecision`, `blockReason`, and safety status to process variables. Safe-held work releases its idempotency claim so an operator can resume it after reviewing the state; completed dispatch results and variables are persisted together for safe job redelivery.

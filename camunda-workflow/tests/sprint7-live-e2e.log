@@ -63,7 +63,9 @@ Validation
   tests/test_global_quota_service.py -q — 22 passed.
 - git diff --check — passed.
 
-The live run exposed and locally fixed quota re-reservation after a confirmed
-not-sent gateway response. The fix and regression test are not yet committed.
-No PR was opened because GitHub CLI authentication is unavailable; review and
-merge remain pending.
+The live run exposed and fixed quota re-reservation after a confirmed not-sent
+gateway response. The fix and regression test are included in commit 5e6e01f
+and pushed to the feature branch.
+
+No PR was opened because GitHub CLI authentication is unavailable and GitKraken
+PR authorization has not been granted; review and merge remain pending.

@@ -1,0 +1,75 @@
+{
+ "window_days": 14,
+ "treatment_share": 0.5,
+ "n": {
+  "treatment": 165,
+  "control": 135
+ },
+ "completed": {
+  "treatment": 42,
+  "control": 32
+ },
+ "rate": {
+  "treatment": 0.2545454545454545,
+  "control": 0.23703703703703705
+ },
+ "wilson_95": {
+  "treatment": [
+   0.19418759441067007,
+   0.32607241420474825
+  ],
+  "control": [
+   0.17320222425057374,
+   0.3154231431067912
+  ]
+ },
+ "diff_pp": {
+  "estimate": 1.7508417508417473,
+  "ci95": [
+   -8.142313915996287,
+   11.337806485096824
+  ]
+ },
+ "rel_uplift": {
+  "rr": 1.0738636363636362,
+  "ci95": [
+   0.7200375098786999,
+   1.6015597710991494
+  ],
+  "uplift_pct": 7.386363636363624
+ },
+ "z": 0.3499824754287014,
+ "p_value_two_sided": 0.7263518495415227,
+ "srm": {
+  "chi2": 3.0,
+  "p": 0.08326451666355043,
+  "alert_if_p_below": 0.001
+ },
+ "power_at_observed_n_for_5pp": 0.17607637585403463,
+ "n_per_arm_needed_8_2": 1094,
+ "n_per_arm_closed_form_approx": 1091,
+ "harm_opt_out": {
+  "treatment": 2,
+  "control": 1,
+  "rate_treatment": 0.012121212121212121,
+  "rate_control": 0.007407407407407408,
+  "diff_pp": [
+   0.47138047138047134,
+   -2.9781793941971015,
+   3.6299295706053716
+  ]
+ },
+ "sms_delivered": {
+  "TREATMENT": 121,
+  "CONTROL": 0
+ },
+ "sms_delivered_per_arm_rate": {
+  "treatment": 0.7333333333333333
+ },
+ "data_checks": {
+  "events_in_window_excluded_late": 9,
+  "completions_unverified_not_counted": 3,
+  "reconcile_mismatch_with_application_table": 0
+ },
+ "disclaimer": "Du lieu va ket qua TONG HOP (DGP mo ta trong build_dataset.py); khong phai bang chung hieu qua that."
+}

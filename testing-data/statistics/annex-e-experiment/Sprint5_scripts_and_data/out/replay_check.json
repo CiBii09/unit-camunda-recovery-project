@@ -1,0 +1,28 @@
+{
+ "events": 5035,
+ "status": {
+  "ACCEPTED": 4552,
+  "SAFE_HOLD": 483
+ },
+ "reasons": {
+  "Event passed all processing checks": 4552,
+  "Application status is stale": 241,
+  "Application status not found": 242
+ },
+ "by_cohort": {
+  "NOT_YET_ELIGIBLE": {
+   "ACCEPTED": 955
+  },
+  "ELIGIBLE": {
+   "ACCEPTED": 1618
+  },
+  "EXCLUDED": {
+   "ACCEPTED": 1498
+  },
+  "SOURCE_UNKNOWN": {
+   "ACCEPTED": 481,
+   "SAFE_HOLD": 483
+  }
+ },
+ "note": "Chay cuc bo bang code Backend tren du lieu tong hop; Outage = khong co ban ghi trang thai; Status_Age 180s = trang thai cu."
+}

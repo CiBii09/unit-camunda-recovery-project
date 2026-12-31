@@ -1,0 +1,15 @@
+{
+ "effect_5pp": {
+  "n_per_arm": 1094,
+  "trials": 4000,
+  "coverage_ci95": 0.9505,
+  "rejection_rate": 0.798
+ },
+ "null_AA": {
+  "n_per_arm": 1094,
+  "trials": 4000,
+  "coverage_ci95": 0.9465,
+  "rejection_rate": 0.0535
+ },
+ "note": "effect_5pp: rejection_rate xap xi power 80%; null_AA: rejection_rate xap xi 5% (sai so loai I); coverage ky vong ~95%."
+}

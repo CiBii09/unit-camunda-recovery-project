@@ -77,7 +77,23 @@ interface FeedbackBanner {
 
 // Che mờ chuỗi số nhạy cảm (SĐT / CCCD) nếu xuất hiện trong văn bản (SEC 03)
 function maskSensitiveText(text: string): string {
-  return text.replace(/\b(\d{3})\d{4,6}(\d{3})\b/g, '$1****$2');
+  return text.replace(/(?:\+?\d[\d\s().*-]{5,}\d)/g, (candidate) => {
+    const digits = candidate.replace(/\D/g, '');
+    if (candidate.includes('*') || digits.length < 7 || digits.length > 20) {
+      return '***';
+    }
+    return `${digits.slice(0, 2)}****${digits.slice(-2)}`;
+  });
+}
+
+function maskPhone(value: string): string {
+  const phone = value.trim();
+  if (/^\d{2}\*{4}\d{2}$/.test(phone)) return phone;
+  if (phone.includes('*')) return '***';
+
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 7 || digits.length > 15) return '***';
+  return `${digits.slice(0, 2)}****${digits.slice(-2)}`;
 }
 
 export const StaffHelpQueuePage: React.FC = () => {
@@ -129,17 +145,8 @@ export const StaffHelpQueuePage: React.FC = () => {
 
   const getMaskedPhone = (task: HelpQueueTask | null): string => {
     if (!task) return '--';
-    if (task.masked_phone) return task.masked_phone;
-    const rawPhone = task.phone || task.contact_route;
-    if (!rawPhone) {
-      const id = getTaskId(task).replace(/[^a-zA-Z0-9]/g, '');
-      const suffix = id.slice(-3).toUpperCase() || '889';
-      return `090****${suffix}`;
-    }
-    if (rawPhone.includes('*')) return rawPhone;
-    return rawPhone.length >= 7
-      ? `${rawPhone.slice(0, 3)}****${rawPhone.slice(-3)}`
-      : '090****XXX';
+    const phone = task.masked_phone || task.phone || task.contact_route;
+    return phone ? maskPhone(phone) : '***';
   };
 
   // Kiểm tra trạng thái từ chối liên hệ (Opt-out / Suppression - REC 02 / CAM 05)

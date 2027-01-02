@@ -1,5 +1,7 @@
 """Browser smoke of local built frontend and sandbox API. No real SMS."""
-import os, sys
+import json
+import os
+import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -13,14 +15,44 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={"width": 1440, "height": 960})
     events = []
     errors = []
+    phone_canary = "+1 (555) 123-4567"
+
+    def provide_pii_canary(route):
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({
+                "tasks": [{
+                    "id": "TASK-PII-CANARY",
+                    "opaqueRef": "REF-PII-CANARY",
+                    "name": "SAFE_HOLD",
+                    "event_type": "SAFE_HOLD",
+                    "reason": "Application status is stale; 090 123 4567",
+                    "phone": phone_canary,
+                    "opt_out": True,
+                    "status": "OPEN",
+                    "created_at": "2027-01-02T09:00:00Z",
+                    "updated_at": "2027-01-02T09:00:00Z",
+                    "data_updated_at": "2027-01-02T09:00:00Z",
+                }],
+            }),
+        )
+
+    page.route(f"{backend}/api/help-queue**", provide_pii_canary)
     page.on("response", lambda resp: events.append((resp.url, resp.status)) if resp.url.startswith(backend) else None)
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(base, wait_until="networkidle")
     expect(page.get_by_role("heading", name="Staff Help Queue (INT 04)")).to_be_visible()
     assert any("/api/help-queue?" in url and status == 200 for url, status in events), events
     assert any("/api/v1/camunda/status?" in url and status == 200 for url, status in events), events
+    rendered_text = page.locator("body").inner_text()
+    assert phone_canary not in rendered_text
+    assert "090 123 4567" not in rendered_text
+    assert "15****67" in rendered_text
+    assert "09****67" in rendered_text
+    assert "OPT-OUT / BLOCKED" in rendered_text
     page.screenshot(path=str(dest / "01_staff_help_queue.png"), full_page=True)
-    print("UI01 PASS — Staff Help Queue rendered; help queue and delivery status API returned 200", flush=True)
+    print("UI01 PASS — synthetic PII canaries are masked in Staff Help Queue", flush=True)
     page.get_by_role("button", name="Recovery Dashboard").click()
     expect(page.get_by_role("heading", name="System Recovery Dashboard")).to_be_visible()
     page.wait_for_load_state("networkidle")

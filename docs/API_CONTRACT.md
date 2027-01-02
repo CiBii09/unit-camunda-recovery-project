@@ -46,7 +46,7 @@ Dùng cho cụm điều khiển khẩn cấp `SafetyControls.tsx` trên `Header.
 {
   "requestId": "REQ-20261119-88412",
   "customerId": "CUST-10029",
-  "phoneNumber": "0901234567",
+  "phoneNumber": "[REDACTED_PHONE]",
   "templateCode": "TPL_PAYMENT_RETRY_01",
   "eventTimestamp": "2026-11-19T10:39:45Z",
   "metadata": {
@@ -67,7 +67,7 @@ Dùng cho cụm điều khiển khẩn cấp `SafetyControls.tsx` trên `Header.
 }
 {
   "requestId": "REQ-20261119-88412",
-  "phoneNumber": "0901234567",
+  "phoneNumber": "[REDACTED_PHONE]",
   "templateCode": "TPL_PAYMENT_RETRY_01",
   "content": "[HKDN] Giao dich 250,000 VND chua hoan tat. Vui long thu lai hoac lien he 1900xxxx. Tu choi tin nhan soan TC gui xxxx."
 }
@@ -91,7 +91,7 @@ Dùng cho cụm điều khiển khẩn cấp `SafetyControls.tsx` trên `Header.
       "taskId": "TASK-5501",
       "requestId": "REQ-20261119-88415",
       "customerId": "CUST-10035",
-      "phoneNumber": "0912345678",
+      "phoneNumber": "[REDACTED_PHONE]",
       "exceptionReason": "SMS_GATEWAY_MAX_RETRY_EXCEEDED",
       "createdAt": "2026-11-19T10:15:00Z",
       "status": "OPEN"

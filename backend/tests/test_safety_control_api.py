@@ -109,6 +109,28 @@ def test_safety_controls_store_only_safe_reason_codes(client):
     assert "Your payment is overdue" not in audit.text
 
 
+def test_safety_controls_store_only_pseudonymous_actor_references(client):
+    response = client.post(
+        "/api/v1/safety/queue-pause",
+        json={
+            "paused": True,
+            "reason": "CORE_BANKING_RECONCILIATION",
+            "operatorId": "qa.person@example.test +15551234567",
+        },
+    )
+
+    audit = client.get("/api/v1/safety/audit-logs")
+    status = client.get("/api/v1/safety/status")
+
+    assert response.status_code == 200
+    assert "qa.person@example.test" not in audit.text
+    assert "+15551234567" not in audit.text
+    assert "qa.person@example.test" not in status.text
+    assert "+15551234567" not in status.text
+    assert audit.json()["logs"][0]["actor"].startswith("OP-")
+    assert status.json()["lastUpdatedBy"].startswith("OP-")
+
+
 def test_existing_free_text_audit_reasons_are_redacted(tmp_path):
     db_path = tmp_path / "legacy-safety-controls.db"
     service = SafetyControlService(db_path)
@@ -132,6 +154,7 @@ def test_existing_free_text_audit_reasons_are_redacted(tmp_path):
     migrated = SafetyControlService(db_path).get_audit_logs()
 
     assert migrated["logs"][0]["reason"] == "LEGACY_REASON_REDACTED"
+    assert migrated["logs"][0]["actor"].startswith("OP-")
     assert "0901234567" not in str(migrated)
     assert "Your payment is overdue" not in str(migrated)
 

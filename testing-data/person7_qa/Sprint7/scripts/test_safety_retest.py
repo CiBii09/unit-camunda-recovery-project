@@ -41,7 +41,8 @@ class SafetyRetest(unittest.TestCase):
         status, data = self.call("/api/v1/safety/kill-switch", {"enabled": True, "reason":"QA sandbox", "operatorId":"QA"})
         self.assertEqual(status, 200)
         self.assertTrue(data["queuePaused"])
-        self.call("/api/v1/safety/queue-pause", {"paused":False, "reason":"QA sandbox", "operatorId":"QA"})
+        status, data = self.call("/api/v1/safety/queue-pause", {"paused":False, "reason":"QA sandbox", "operatorId":"QA"})
+        self.assertEqual((status, data["errorCode"]), (423, "KILL_SWITCH_ACTIVE"))
     def test_retest_01_queue_must_remain_paused(self):
         _, data = self.call("/api/v1/safety/status")
         self.assertTrue(data["killSwitchActive"])
@@ -52,5 +53,16 @@ class SafetyRetest(unittest.TestCase):
     def test_retest_03_direct_still_blocks(self):
         code, data = self.call("/api/v1/sms/send", {"requestId":"QA-S7-DIRECT","phoneNumber":"+15550000000","content":"[SIMULATION]"})
         self.assertEqual((code, data["errorCode"]), (503,"KILL_SWITCH_ACTIVE"))
+    def test_retest_04_audit_output_does_not_expose_actor_or_free_text(self):
+        _, data = self.call("/api/v1/safety/kill-switch", {
+            "enabled": True,
+            "reason": "Call +15551234567 at qa.person@example.test",
+            "operatorId": "qa.person@example.test"
+        })
+        _, audit = self.call("/api/v1/safety/audit-logs")
+        serialized = json.dumps(audit)
+        self.assertNotIn("+15551234567", serialized)
+        self.assertNotIn("qa.person@example.test", serialized)
+        self.assertTrue(audit["logs"][0]["actor"].startswith("OP-"))
 if __name__ == "__main__":
     unittest.main(verbosity=2)

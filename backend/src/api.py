@@ -225,7 +225,10 @@ def get_camunda_sms_payload(
             "messageContent": payload["messageContent"],
         }
     except SmsPayloadUnavailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=503,
+            detail="SMS delivery data is unavailable",
+        ) from exc
 
 
 @app.post("/api/v1/safety/kill-switch")

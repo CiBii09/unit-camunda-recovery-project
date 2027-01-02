@@ -55,7 +55,9 @@ def test_sms_payload_lookup_fails_closed_when_contact_provider_is_unavailable(
 ):
     class UnavailableSmsPayloadService:
         def get_payload(self, customer_ref_id, application_id):
-            raise SmsPayloadUnavailable("Customer contact provider is not configured")
+            raise SmsPayloadUnavailable(
+                "Provider failure for +15551234567: CANARY_SMS_BODY"
+            )
 
     monkeypatch.setattr(api, "sms_payload_service", UnavailableSmsPayloadService())
     response = client.post(
@@ -65,4 +67,6 @@ def test_sms_payload_lookup_fails_closed_when_contact_provider_is_unavailable(
     )
 
     assert response.status_code == 503
-    assert response.json()["detail"] == "Customer contact provider is not configured"
+    assert response.json()["detail"] == "SMS delivery data is unavailable"
+    assert "+15551234567" not in response.text
+    assert "CANARY_SMS_BODY" not in response.text

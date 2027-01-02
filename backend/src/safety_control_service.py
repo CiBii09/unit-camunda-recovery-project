@@ -1,3 +1,5 @@
+import hashlib
+import re
 import sqlite3
 import uuid
 
@@ -12,6 +14,17 @@ AUDIT_REASON_CODES = {
     "OTHER_OPERATIONAL_CONTROL",
 }
 LEGACY_REASON_REDACTED = "LEGACY_REASON_REDACTED"
+OPERATOR_REFERENCE_PATTERN = re.compile(r"^OP-[0-9A-F]{16}$")
+
+
+def operator_reference(operator_id):
+    value = operator_id.strip() if isinstance(operator_id, str) else ""
+    if not value or value == "SYSTEM":
+        return "SYSTEM"
+    if OPERATOR_REFERENCE_PATTERN.fullmatch(value):
+        return value
+    digest = hashlib.sha256(value.encode("utf-8")).hexdigest()
+    return f"OP-{digest[:16].upper()}"
 
 
 def utc_now():
@@ -72,10 +85,17 @@ class SafetyControlService:
                 )
             """)
             legacy_rows = connection.execute("""
-                SELECT audit_log_id, reason
+                SELECT audit_log_id, actor, reason
                 FROM safety_audit_logs
             """).fetchall()
             for row in legacy_rows:
+                safe_actor = operator_reference(row["actor"])
+                if safe_actor != row["actor"]:
+                    connection.execute("""
+                        UPDATE safety_audit_logs
+                        SET actor = ?
+                        WHERE audit_log_id = ?
+                    """, (safe_actor, row["audit_log_id"]))
                 if (
                     row["reason"] not in AUDIT_REASON_CODES
                     and row["reason"] != LEGACY_REASON_REDACTED
@@ -85,6 +105,18 @@ class SafetyControlService:
                         SET reason = ?
                         WHERE audit_log_id = ?
                     """, (LEGACY_REASON_REDACTED, row["audit_log_id"]))
+            state = connection.execute("""
+                SELECT last_updated_by
+                FROM safety_control_state
+                WHERE singleton_id = 1
+            """).fetchone()
+            safe_actor = operator_reference(state["last_updated_by"])
+            if safe_actor != state["last_updated_by"]:
+                connection.execute("""
+                    UPDATE safety_control_state
+                    SET last_updated_by = ?
+                    WHERE singleton_id = 1
+                """, (safe_actor,))
 
     @staticmethod
     def _state_payload(row):
@@ -109,6 +141,7 @@ class SafetyControlService:
 
     def set_kill_switch(self, enabled, reason, operator_id):
         now = utc_now()
+        actor_reference = operator_reference(operator_id)
         reason_code = (
             reason if reason in AUDIT_REASON_CODES else "OTHER_OPERATIONAL_CONTROL"
         )
@@ -131,9 +164,9 @@ class SafetyControlService:
                     last_updated_by = ?,
                     last_updated_at = ?
                 WHERE singleton_id = 1
-            """, (int(enabled), int(queue_paused), operator_id, now))
+            """, (int(enabled), int(queue_paused), actor_reference, now))
             audit_log_id = self._append_audit(
-                connection, action_type, operator_id, reason_code, now
+                connection, action_type, actor_reference, reason_code, now
             )
             row = connection.execute("""
                 SELECT kill_switch_active, queue_paused,
@@ -151,6 +184,7 @@ class SafetyControlService:
 
     def set_queue_paused(self, paused, reason, operator_id):
         now = utc_now()
+        actor_reference = operator_reference(operator_id)
         reason_code = (
             reason if reason in AUDIT_REASON_CODES else "OTHER_OPERATIONAL_CONTROL"
         )
@@ -175,9 +209,9 @@ class SafetyControlService:
                     last_updated_by = ?,
                     last_updated_at = ?
                 WHERE singleton_id = 1
-            """, (int(effective_paused), operator_id, now))
+            """, (int(effective_paused), actor_reference, now))
             audit_log_id = self._append_audit(
-                connection, action_type, operator_id, reason_code, now
+                connection, action_type, actor_reference, reason_code, now
             )
             row = connection.execute("""
                 SELECT kill_switch_active, queue_paused,

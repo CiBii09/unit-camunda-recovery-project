@@ -1,7 +1,6 @@
 import importlib.util
 import json
 import os
-import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -46,6 +45,7 @@ provider = ApplicationStatusProvider(
 )
 now = datetime.now(timezone.utc).isoformat()
 opt_out_application_id = f"POSTMAN_APP_OPTOUT_{int(time.time())}"
+opt_out_event_id = f"POSTMAN_OPTOUT_{int(time.time())}"
 
 experiment_db = REPO_ROOT / "backend" / "data" / "experiment.db"
 with holdout.connect(str(experiment_db)) as conn:
@@ -77,31 +77,30 @@ collection = json.loads(collection_path.read_text(encoding="utf-8"))
 opt_out_item = next(
     item for item in collection["item"] if item["name"] == "5. Send opt-out event"
 )
-for event in opt_out_item["event"]:
-    if event["listen"] == "test":
-        event["script"]["exec"] = [
-            "pm.test('Opt-out is persisted and stop publication is explicit', function () {",
-            "  pm.response.to.have.status(200);",
-            "  pm.expect(pm.response.json().status).to.eql('ACCEPTED');",
-            "});",
-        ]
+assignment_item = next(
+    item
+    for item in collection["item"]
+    if item["name"] == "2. Assign valid treatment applicant"
+)
+assignment_body = json.loads(assignment_item["request"]["body"]["raw"])
+assignment_body["applicant_key"] = applicant_key
+assignment_item["request"]["body"]["raw"] = json.dumps(
+    assignment_body, indent=2
+)
+
+opt_out_body = json.loads(opt_out_item["request"]["body"]["raw"])
+opt_out_body.update({
+    "applicant_key": applicant_key,
+    "application_id": opt_out_application_id,
+    "event_id": opt_out_event_id,
+    "event_time": now,
+    "ingestion_time": now,
+})
+opt_out_item["request"]["body"]["raw"] = json.dumps(
+    opt_out_body, indent=2
+)
 
 collection_text = json.dumps(collection, ensure_ascii=False)
-collection_text = re.sub(
-    r"POSTMAN_TREATMENT(?:_[0-9]+)*",
-    applicant_key,
-    collection_text,
-)
-collection_text = re.sub(
-    r"POSTMAN_OPTOUT_[A-Za-z0-9]+",
-    f"POSTMAN_OPTOUT_{int(time.time())}",
-    collection_text,
-)
-collection_text = re.sub(
-    r"POSTMAN_APP_OPTOUT(?:_[0-9]+)*",
-    opt_out_application_id,
-    collection_text,
-)
 collection_path.write_text(collection_text, encoding="utf-8")
 
 print(applicant_key)

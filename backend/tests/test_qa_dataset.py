@@ -10,7 +10,8 @@ CSV_PATH = (
     Path(__file__).resolve().parents[2]
     / "testing-data"
     / "person7_qa"
-    / "UNIT_QA_Fixed_Package"
+    / "Sprint1"
+    / "master_test_plan"
     / "02_Test_Data_1000.csv"
 )
 

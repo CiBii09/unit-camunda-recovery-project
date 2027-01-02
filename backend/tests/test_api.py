@@ -1,6 +1,7 @@
 ﻿
 from fastapi.testclient import TestClient
 
+from src import api
 from src.api import app
 
 
@@ -165,6 +166,7 @@ def install_test_experiment_service(tmp_path, monkeypatch, arm):
         "applicant_key": applicant_key,
         "application_id": "APPLICATION_API_TEST",
         "status": "STARTED",
+        "consent": True,
         "updated_at": now.isoformat(),
         "version": 1,
     })
@@ -274,6 +276,102 @@ def test_dispatch_check_blocks_control(
     assert response.status_code == 200
     assert response.json()["allowed_for_next_gates"] is False
     assert response.json()["reason"] == "BLOCK_CONTROL_HOLDOUT"
+
+
+def test_dispatch_check_blocks_after_opt_out_is_persisted(
+    tmp_path, monkeypatch
+):
+    service, applicant_key, now = install_test_experiment_service(
+        tmp_path, monkeypatch, "TREATMENT"
+    )
+    assignment = service.assign_if_eligible(
+        "BANK_A",
+        applicant_key,
+        "APPLICATION_API_TEST",
+        now,
+    )
+
+    assert service.add_opt_out(applicant_key, now)
+
+    response = client.post(
+        "/experiments/dispatch-check",
+        json={
+            "assignment_ref": assignment["assignment"]["assignment_ref"],
+            "bank": "BANK_A",
+            "application_id": "APPLICATION_API_TEST",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["allowed_for_next_gates"] is False
+    assert "BLOCK_SUPPRESSED" in response.json()["reason"]
+    assert "OPT_OUT" in response.json()["reason"]
+    assert applicant_key not in response.text
+
+
+def test_opt_out_webhook_persists_suppression_before_stop_and_blocks_dispatch(
+    tmp_path, monkeypatch, signed_event_request
+):
+    service, applicant_key, now = install_test_experiment_service(
+        tmp_path, monkeypatch, "TREATMENT"
+    )
+    assignment = service.assign_if_eligible(
+        "BANK_A",
+        applicant_key,
+        "APPLICATION_API_TEST",
+        now,
+    )
+
+    class Publisher:
+        def publish_stop(self, application_id, stop_event_id, stop_reason):
+            assert application_id == "APPLICATION_API_TEST"
+            assert stop_event_id == "EVENT_API_OPTOUT"
+            assert stop_reason == "CONTACT_OPT_OUT"
+            decision = service.check_before_dispatch(
+                "BANK_A",
+                applicant_key,
+                "APPLICATION_API_TEST",
+                datetime.now(timezone.utc),
+            )
+            assert decision["allowed_for_next_gates"] is False
+            assert "BLOCK_SUPPRESSED" in decision["reason"]
+
+    event = valid_event()
+    event.update({
+        "event_id": "EVENT_API_OPTOUT",
+        "event_type": "CONTACT_PREFERENCE_UPDATED",
+        "application_id": "APPLICATION_API_TEST",
+        "applicant_key": applicant_key,
+        "opt_out": True,
+    })
+    monkeypatch.setattr(api, "camunda_stop_publisher", Publisher())
+    monkeypatch.setattr(api, "get_experiment_service", lambda: service)
+    monkeypatch.setattr(
+        api.event_processor,
+        "process_event",
+        lambda event: {"status": "ACCEPTED"},
+    )
+
+    response = client.post(
+        "/events",
+        **signed_event_request(event),
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "ACCEPTED"
+
+    dispatch = client.post(
+        "/experiments/dispatch-check",
+        json={
+            "assignment_ref": assignment["assignment"]["assignment_ref"],
+            "bank": "BANK_A",
+            "application_id": "APPLICATION_API_TEST",
+        },
+    )
+    assert dispatch.status_code == 200
+    assert dispatch.json()["allowed_for_next_gates"] is False
+    assert "BLOCK_SUPPRESSED" in dispatch.json()["reason"]
+    assert applicant_key not in dispatch.text
 
 
 def test_dispatch_check_blocks_unknown_reference(

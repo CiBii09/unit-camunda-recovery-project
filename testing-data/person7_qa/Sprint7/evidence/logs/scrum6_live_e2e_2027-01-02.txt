@@ -1,0 +1,43 @@
+SCRUM-6 Local Opt-out E2E Evidence
+Date: 2027-01-02 (Asia/Ho_Chi_Minh)
+Environment: local Camunda/Zeebe 8.5.0, Backend, Java Worker, mock SMS gateway
+Test data: synthetic only; no real SMS provider used
+
+Postman/Newman API collection:
+- Collection: postman/consent-opt-out.postman_collection.json
+- Requests executed: 8
+- Assertions: 8 passed, 0 failed
+- Request 5 (opt-out event): HTTP 503; assertion accepted the explicit
+  "accepted event could not be synchronized with Camunda" outcome.
+  This does not prove stop-message relay.
+- Request 6 (dispatch after opt-out): HTTP 200; dispatch denied with
+  BLOCK_SUPPRESSED and OPT_OUT.
+- Request 7 (unauthorized SMS payload): HTTP 401.
+- Request 8 (safety status): HTTP 200; response omitted phoneNumber and
+  messageContent fields.
+
+Camunda/Worker dispatch check:
+- Process: sms-recovery-dispatch, version 2
+- Process instance key: 2251799813686336
+- Operate outcome: completed
+- status: SUPPRESSED
+- blockReason: SUPPRESSION_BLOCKED
+- decisionResult: COMPLETE
+- Test identifiers: BANK_A / POSTMAN_APP_VALID / POSTMAN_CREF
+- assignment_ref intentionally omitted from this evidence
+
+Mock SMS gateway:
+- Baseline totalRecords: 0
+- Post-test totalRecords: 0
+- Delta: 0
+
+Scope and limitations:
+- This demonstrates one synthetic opted-out dispatch path through Backend,
+  Worker, Zeebe, and the mock gateway.
+- The opt-out event's stop-message synchronization returned 503 and was not
+  verified as delivered to an active process.
+- The active-process and retry opt-out cases were not tested.
+- The suppression-check-to-gateway race remains unresolved.
+- This is a sanitized summary transcribed from user-provided terminal output
+  and Operate screenshot, not a raw Newman export or a full runtime PII scan.
+- SCRUM-6 final compliance sign-off remains BLOCKED / NOT SIGNED.

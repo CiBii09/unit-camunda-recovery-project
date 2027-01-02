@@ -115,7 +115,7 @@ Ví dụ định dạng che thông tin:
 
 | **Loại dữ liệu** | **Ví dụ trước khi che** | **Ví dụ sau khi che** |
 | --- | --- | --- |
-| Số điện thoại | 0912345678 | 09\*\*\*\*\*\*\*\* |
+| Số điện thoại | [SYNTHETIC_PHONE]| 09\*\*\*\*\*\*\*\* |
 | Mã định danh | 123456789012 | \*\*\*\*\*\*\*\*9012 |
 | Mã hồ sơ | APP123456789 | APP\*\*\*\*\*\*789 |
 

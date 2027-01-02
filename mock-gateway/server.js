@@ -1,4 +1,5 @@
 const http = require("http");
+const { createHash } = require("crypto");
 const PORT = process.env.PORT || 4500;
 const JSON_HEADER = { "Content-Type": "application/json" };
 
@@ -18,6 +19,12 @@ const DLR_STATUS_PRIORITY = {
   DELIVERED: 3,
   OPT_OUT: 3
 };
+const SAFE_AUDIT_REASONS = new Set([
+  "EMERGENCY_SAFETY_REVIEW",
+  "CORE_BANKING_RECONCILIATION",
+  "SYSTEM_RECOVERY_COMPLETE",
+  "OTHER_OPERATIONAL_CONTROL"
+]);
 
 function createInitialSafetyState() {
   return {
@@ -70,12 +77,28 @@ function appendAuditLog(actionType, actor, reason) {
   const entry = {
     auditLogId,
     actionType,
-    actor: actor || "SYSTEM",
-    reason: reason || "",
+    actor: safeAuditActor(actor),
+    reason: safeAuditReason(reason),
     timestamp: new Date().toISOString()
   };
   auditLogs.push(entry);
   return entry;
+}
+
+function safeAuditActor(actor) {
+  const value = typeof actor === "string" ? actor.trim() : "";
+  if (!value || value === "SYSTEM") {
+    return "SYSTEM";
+  }
+  if (/^OP-[0-9A-F]{16}$/.test(value)) {
+    return value;
+  }
+  const digest = createHash("sha256").update(value, "utf8").digest("hex");
+  return `OP-${digest.slice(0, 16).toUpperCase()}`;
+}
+
+function safeAuditReason(reason) {
+  return SAFE_AUDIT_REASONS.has(reason) ? reason : "OTHER_OPERATIONAL_CONTROL";
 }
 
 function findRecordByDlrPayload(body) {
@@ -154,13 +177,13 @@ const server = http.createServer(async (req, res) => {
     if (enabled) {
       safetyState.queuePaused = true;
     }
-    safetyState.lastUpdatedBy = body.operatorId || "SYSTEM";
+    safetyState.lastUpdatedBy = safeAuditActor(body.operatorId);
     safetyState.lastUpdatedAt = nowIso;
 
     const logEntry = appendAuditLog(
       enabled ? "KILL_SWITCH_ENABLED" : "KILL_SWITCH_DISABLED",
       safetyState.lastUpdatedBy,
-      body.reason || ""
+      body.reason
     );
 
     res.writeHead(200, JSON_HEADER);
@@ -178,14 +201,34 @@ const server = http.createServer(async (req, res) => {
     const paused = Boolean(body.paused);
     const nowIso = new Date().toISOString();
 
+    if (safetyState.killSwitchActive && !paused) {
+      const actor = safeAuditActor(body.operatorId);
+      safetyState.lastUpdatedBy = actor;
+      safetyState.lastUpdatedAt = nowIso;
+      const logEntry = appendAuditLog(
+        "QUEUE_RESUME_BLOCKED_BY_KILL_SWITCH",
+        body.operatorId,
+        body.reason
+      );
+
+      res.writeHead(423, JSON_HEADER);
+      return res.end(JSON.stringify({
+        status: "QUEUE_RESUME_BLOCKED_BY_KILL_SWITCH",
+        errorCode: "KILL_SWITCH_ACTIVE",
+        queuePaused: true,
+        auditLogId: logEntry.auditLogId,
+        timestamp: nowIso
+      }));
+    }
+
     safetyState.queuePaused = paused;
-    safetyState.lastUpdatedBy = body.operatorId || "SYSTEM";
+    safetyState.lastUpdatedBy = safeAuditActor(body.operatorId);
     safetyState.lastUpdatedAt = nowIso;
 
     const logEntry = appendAuditLog(
       paused ? "QUEUE_PAUSED" : "QUEUE_RESUMED",
       safetyState.lastUpdatedBy,
-      body.reason || ""
+      body.reason
     );
 
     res.writeHead(200, JSON_HEADER);

@@ -61,3 +61,30 @@ Xem [RFP traceability](05_RFP_Traceability.csv) và [ảnh Staff Help Queue](evi
 5. PM/QA/Dev ký xác nhận và chốt demo readiness. PM có thể duyệt demo giới hạn những luồng local đã pass, không tuyên bố production-ready.
 
 **Sign-off:** QA evidence prepared; quyết định nghiệm thu chính thức chưa ký bởi Person 7/PM/UNIT. Biên bản không giả lập PASS, không xác nhận bug đã đóng khi chưa có dữ liệu.
+
+## 6. Post-change retest supplement — 2027-01-02
+
+The following local fixes and retests were completed after the baseline above. They do not replace the historical results or authorize release acceptance:
+
+| Item | Post-change result | Evidence |
+|---|---|---|
+| QA-S6-001 | The mock gateway rejects queue resume with HTTP 423 while the kill switch is active; status remains paused. Direct and adapter send attempts remain blocked. | [Safety retest](evidence/logs/safety_retest_postchange.log), [Sprint 6 mock regression](evidence/logs/sprint6_mock_postchange.log) |
+| QA-S7-001 | Both backend QA tests now load the maintained Sprint 1 master fixture; the full backend suite passed 271 tests. | [Backend suite](evidence/logs/backend_postchange.log) |
+| QA-S7-ENV-001 | The `jsonschema[format-nongpl]` dependency is declared in `backend/requirements.txt`; the date-time validation test passes in the current environment. | [Backend requirements](../../backend/requirements.txt), [Backend suite](evidence/logs/backend_postchange.log) |
+
+This retest ran in the current working tree, not a clean checkout. Docker CLI could not connect to the Docker Desktop engine, so no Camunda/worker/gateway integrated E2E was run. The dispatch-versus-opt-out race remains unresolved, and Newman was not run. Consequently, QA-S6-001 is only locally retested, not proven closed for end-to-end acceptance; the release decision remains **NO-GO / PENDING**.
+
+## 7. SCRUM-6 local opt-out E2E supplement — 2027-01-02
+
+After Camunda 8.5 was started and the current opt-out Postman fixture was prepared, the following local checks were completed:
+
+| Check | Result | Boundary |
+|---|---|---|
+| Newman consent/opt-out collection | **8 requests, 8 assertions, 0 failures** | Request 5 returned 503 because stop-message synchronization was unavailable; the explicit failure branch passed. Request 6 returned a denial containing `BLOCK_SUPPRESSED` and `OPT_OUT`. |
+| Camunda/Worker dispatch of an opted-out synthetic applicant | **PASS for one case** | Process version 2, instance `2251799813686336`, completed with `status=SUPPRESSED`, `blockReason=SUPPRESSION_BLOCKED`, and `decisionResult=COMPLETE`. |
+| Mock gateway send count | **0 before, 0 after** | No mock SMS record was created in this test. |
+| Safety status response | **PASS assertion** | The response did not contain raw `phoneNumber` or `messageContent` fields. This is not a complete runtime PII audit. |
+
+Evidence was transcribed from the user-provided terminal output and Operate screenshot into [the sanitized local E2E record](evidence/logs/scrum6_live_e2e_2027-01-02.txt). The current test collection is [consent-opt-out.postman_collection.json](../../../postman/consent-opt-out.postman_collection.json). No raw phone number, SMS body, or assignment reference is included in the evidence record.
+
+This supplement supersedes the earlier statement in this report that Newman was not run and that no live Camunda/Worker E2E was available. It does **not** supersede the historical baseline results above. Only one synthetic suppression path was exercised end to end; stop-message relay remains unverified because request 5 returned 503, the active-process/retry scenarios remain untested, the dispatch-versus-opt-out race remains unresolved, and the final runtime PII review and approver sign-off are still pending. Final acceptance remains **NO-GO / BLOCKED**.
